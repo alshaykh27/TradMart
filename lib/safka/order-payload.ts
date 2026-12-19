@@ -51,7 +51,7 @@ export type SafkaOrderInput = {
   cityId: string | null;
   /** Safka price-list document `_id` (already resolved from the order). */
   shippingGovernorate: string | null;
-  /** Product total (subtotal), excluding shipping. */
+  /** المبلغ المحصّل من العميل (المنتجات + الشحن). */
   total: number;
   note: string;
   lines: SafkaOrderLineInput[];
