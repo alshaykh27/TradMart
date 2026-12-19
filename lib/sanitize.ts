@@ -38,9 +38,25 @@ const ALLOWED_TAGS = [
   "th",
 ];
 
+/**
+ * Corrections for supplier descriptions that contradict the delivered
+ * product or make absolute health claims. Applied at render and import
+ * time so a Safka re-sync cannot bring the wrong text back.
+ */
+const DESCRIPTION_CORRECTIONS: Array<[string, string]> = [
+  [
+    "قاعدة خشبية قوية: مصنوعة من خشب الكونتر المتين لضمان الثبات والاستقرار أثناء الجلوس",
+    "قاعدة معدنية قوية: أنابيب معدنية منحنية لضمان الثبات والاستقرار أثناء الجلوس",
+  ],
+  [
+    "لأداء الصلاة بكل سهولة دون أي ألم أو تعب",
+    "لأداء الصلاة براحة أكبر وتخفيف الضغط على الركبتين والظهر",
+  ],
+];
+
 export function sanitizeHtmlDescription(html?: string | null): string {
   if (!html) return "";
-  return sanitizeHtml(html, {
+  const cleaned = sanitizeHtml(html, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: {
       a: ["href", "title", "rel"],
@@ -50,4 +66,8 @@ export function sanitizeHtmlDescription(html?: string | null): string {
       a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
     },
   });
+  return DESCRIPTION_CORRECTIONS.reduce(
+    (text, [wrong, right]) => text.split(wrong).join(right),
+    cleaned,
+  );
 }

@@ -82,7 +82,7 @@ export const en: Dictionary = {
     delivery: {
       title: "Delivery info",
       cash: "Cash on delivery",
-      shipping: "Fast shipping within 24–48 hours",
+      shipping: "Order confirmation within 24–48 hours, delivery within 2–5 business days",
       returns: "Exchange & returns within 14 days",
     },
   },
