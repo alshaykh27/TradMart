@@ -52,6 +52,10 @@ const DESCRIPTION_CORRECTIONS: Array<[string, string]> = [
     "لأداء الصلاة بكل سهولة دون أي ألم أو تعب",
     "لأداء الصلاة براحة أكبر وتخفيف الضغط على الركبتين والظهر",
   ],
+  [
+    "لمساعدتك على أداء الصلاة بكل سهولة دون أي ألم أو تعب",
+    "لمساعدتك على أداء الصلاة براحة أكبر وتخفيف الضغط على الركبتين والظهر",
+  ],
 ];
 
 export function sanitizeHtmlDescription(html?: string | null): string {
