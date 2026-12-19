@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import OrderProgress from "@/components/order/OrderProgress";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { defaultLocale, getDictionary } from "@/i18n";
+import { allLinesFolded, round2, storefrontPrice } from "@/lib/products/pricing";
 
 export const metadata: Metadata = {
   title: "تتبع الطلب",
@@ -77,10 +78,39 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
     ),
   ];
   const { data: products } = productIds.length
-    ? await admin.from("products").select("id, name").in("id", productIds)
+    ? await admin
+        .from("products")
+        .select("id, name, shipping_included, shipping_fold")
+        .in("id", productIds)
     : { data: [] };
 
   const nameById = new Map((products ?? []).map((product) => [product.id, product.name]));
+  const productById = new Map((products ?? []).map((product) => [product.id, product]));
+
+  // Same rule the product page and cart use: when every line is a "free
+  // shipping" product the customer was shown ONE price with shipping folded in
+  // and "free shipping" — so the receipt must say the same thing instead of
+  // splitting the folded amount back out as a shipping charge.
+  const orderItems = items ?? [];
+  const shippingFree = allLinesFolded(
+    orderItems.map((item) =>
+      item.product_id ? productById.get(item.product_id)?.shipping_included === true : false,
+    ),
+  );
+  const linePrice = (item: (typeof orderItems)[number]): number => {
+    const price = Number(item.price);
+    if (!shippingFree || !item.product_id) return price;
+    const product = productById.get(item.product_id);
+    return storefrontPrice(price, product?.shipping_included, product?.shipping_fold);
+  };
+  const orderTotal = Number(order.total);
+  // Any shipping beyond the folded amount (a governorate priced above the
+  // default) is shown honestly as its own line rather than hidden.
+  const foldedSubtotal = shippingFree
+    ? round2(orderItems.reduce((sum, item) => sum + linePrice(item) * item.quantity, 0))
+    : Number(order.subtotal);
+  const extraShipping = shippingFree ? Math.max(0, round2(orderTotal - foldedSubtotal)) : 0;
+  const shownSubtotal = shippingFree ? round2(orderTotal - extraShipping) : Number(order.subtotal);
 
   const shortId = order.id.slice(0, 8);
   const cancelled = order.status === "cancelled";
@@ -204,7 +234,7 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
                     {item.product_id ? (nameById.get(item.product_id) ?? "—") : "—"}
                   </span>
                   <span className="shrink-0 text-sm font-semibold text-slate-500">
-                    {formatPrice(Number(item.price))} {dict.products.currency} ×{" "}
+                    {formatPrice(linePrice(item))} {dict.products.currency} ×{" "}
                     {item.quantity}
                   </span>
                 </li>
@@ -215,14 +245,21 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
               <div className="flex items-center justify-between gap-4 py-1.5">
                 <span className="text-sm font-bold text-slate-700">{dict.cart.subtotal}</span>
                 <span className="text-sm font-bold text-slate-800">
-                  {formatPrice(Number(order.subtotal))} {dict.products.currency}
+                  {formatPrice(shownSubtotal)} {dict.products.currency}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-4 py-1.5">
                 <span className="text-sm font-bold text-slate-700">{dict.cart.shipping}</span>
-                <span className="text-sm font-bold text-slate-800">
-                  {formatPrice(Number(order.shipping_fee))} {dict.products.currency}
-                </span>
+                {shippingFree && extraShipping === 0 ? (
+                  <span className="text-sm font-extrabold text-emerald-700">
+                    {dict.products.freeShipping}
+                  </span>
+                ) : (
+                  <span className="text-sm font-bold text-slate-800">
+                    {formatPrice(shippingFree ? extraShipping : Number(order.shipping_fee))}{" "}
+                    {dict.products.currency}
+                  </span>
+                )}
               </div>
               <div className="mt-2 flex items-center justify-between gap-4 border-t border-slate-100 py-3">
                 <span className="text-base font-extrabold text-navy">{dict.cart.total}</span>
