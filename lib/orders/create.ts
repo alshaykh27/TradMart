@@ -269,7 +269,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         address,
         cityId: city.id,
         shippingGovernorate,
-        total: totals.subtotal,
+        total: totals.total,
         note: "",
         lines: safkaLines,
       },

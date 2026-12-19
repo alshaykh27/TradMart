@@ -39,7 +39,7 @@ export async function POST(
   const { data: order, error: orderError } = await admin
     .from("orders")
     .select(
-      "id, customer_name, phone, address, city_id, shipping_governorate, subtotal, safka_order_id",
+      "id, customer_name, phone, address, city_id, shipping_governorate, subtotal, total, safka_order_id",
     )
     .eq("id", id)
     .maybeSingle();
@@ -105,7 +105,7 @@ export async function POST(
       // the field is simply omitted for them.
       cityId: order.city_id,
       shippingGovernorate: order.shipping_governorate,
-      total: Number(order.subtotal),
+      total: Number(order.total),
       note: "",
       lines,
     },
