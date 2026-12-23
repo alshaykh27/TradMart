@@ -6,6 +6,11 @@ import type {
 import { getSafkaEnv } from "./env";
 import { buildSafkaOrderPayload, type SafkaOrderInput } from "./order-payload";
 import { isSafkaSendAllowed, type SafkaSendMode } from "./gate";
+import {
+  SAFKA_ORDER_TIMEOUT_MS,
+  isTimeoutError,
+  timeoutSignal,
+} from "@/lib/fetch-timeout";
 
 /**
  * Forwarding an order to the Safka Public API (POST /api/v1/public/orders).
@@ -103,6 +108,10 @@ export async function sendSafkaOrder(
       },
       body: JSON.stringify(payload),
       cache: "no-store",
+      // A hung Safka must never hang the checkout response (this call is
+      // awaited before the customer is answered); on timeout the failure
+      // is recorded below and the local order still succeeds.
+      signal: timeoutSignal(SAFKA_ORDER_TIMEOUT_MS),
     });
 
     const httpStatus = response.status ?? null;
@@ -156,7 +165,11 @@ export async function sendSafkaOrder(
       safkaStatus: result.data?.status ?? null,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = isTimeoutError(error)
+      ? `Safka request timed out after ${SAFKA_ORDER_TIMEOUT_MS}ms`
+      : error instanceof Error
+        ? error.message
+        : String(error);
     console.error("[safka] order send failed:", message);
     return {
       sent: false,

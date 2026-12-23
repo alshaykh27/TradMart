@@ -4,6 +4,11 @@ import {
   isTelegramConfigured,
   type NewOrderAlert,
 } from "./message";
+import {
+  TELEGRAM_ALERT_TIMEOUT_MS,
+  isTimeoutError,
+  timeoutSignal,
+} from "@/lib/fetch-timeout";
 
 export type { NewOrderAlert } from "./message";
 
@@ -46,6 +51,9 @@ export async function sendNewOrderTelegramAlert(
           disable_web_page_preview: true,
         }),
         cache: "no-store",
+        // A hung Telegram must never hang the checkout response (this
+        // alert is awaited before the customer is answered).
+        signal: timeoutSignal(TELEGRAM_ALERT_TIMEOUT_MS),
       },
     );
 
@@ -62,7 +70,11 @@ export async function sendNewOrderTelegramAlert(
 
     return { ok: true };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = isTimeoutError(error)
+      ? `Telegram request timed out after ${TELEGRAM_ALERT_TIMEOUT_MS}ms`
+      : error instanceof Error
+        ? error.message
+        : String(error);
     console.error("[notify] Telegram request failed:", detail);
     return { ok: false, detail };
   }

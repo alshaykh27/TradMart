@@ -4,6 +4,7 @@ import { orderRequestSchema, isHoneypotFilled } from "@/lib/orders/schema";
 import { checkRateLimit, getClientIp } from "@/lib/orders/rate-limit";
 import { buildMetaUserData } from "@/lib/marketing/payloads";
 import { sendServerMarketingEvent } from "@/lib/marketing/server-events";
+import { logOrdersPost } from "@/lib/orders/post-log";
 
 // Per-IP sliding window. In-memory by design (see lib/orders/rate-limit.ts).
 const RATE_LIMIT = { limit: 10, windowMs: 60_000 };
@@ -21,9 +22,16 @@ const RATE_LIMIT = { limit: 10, windowMs: 60_000 };
  * send is best-effort and cannot fail an order that is already persisted.
  */
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   const ip = getClientIp(request);
   const rate = checkRateLimit(`orders:${ip}`, RATE_LIMIT);
   if (!rate.allowed) {
+    logOrdersPost({
+      outcome: "rate_limited",
+      status: 429,
+      reason: "rate_limit",
+      durationMs: Date.now() - startedAt,
+    });
     return NextResponse.json(
       { ok: false, error: "Too many attempts, please try again later" },
       { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
@@ -34,12 +42,26 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
+    logOrdersPost({
+      outcome: "invalid_json",
+      status: 400,
+      reason: "invalid_json",
+      durationMs: Date.now() - startedAt,
+    });
     return NextResponse.json({ ok: false, error: "Invalid JSON body" }, { status: 400 });
   }
 
   const parsed = orderRequestSchema.safeParse(body ?? {});
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? "Invalid request";
+    logOrdersPost({
+      outcome: "validation_rejected",
+      status: 422,
+      reason: "schema_validation",
+      // Field name only (e.g. "phone") — never the submitted value.
+      field: parsed.error.issues[0]?.path.join(".") || undefined,
+      durationMs: Date.now() - startedAt,
+    });
     return NextResponse.json({ ok: false, error: message }, { status: 422 });
   }
 
@@ -47,6 +69,12 @@ export async function POST(request: Request) {
   // learns the trick, while no order is created. No tracking event either —
   // there is no order to attribute.
   if (isHoneypotFilled(parsed.data.website)) {
+    logOrdersPost({
+      outcome: "honeypot",
+      status: 201,
+      reason: "honeypot",
+      durationMs: Date.now() - startedAt,
+    });
     return NextResponse.json({ ok: true, id: null, total: 0 }, { status: 201 });
   }
 
@@ -80,17 +108,42 @@ export async function POST(request: Request) {
       // sendServerMarketingEvent already logs; never surface this.
     });
 
+    logOrdersPost({
+      outcome: "success",
+      status: 201,
+      orderId: order.orderId,
+      durationMs: Date.now() - startedAt,
+    });
     return NextResponse.json(
       { ok: true, id: order.orderId, total: order.total, eventId: order.eventId },
       { status: 201 },
     );
   } catch (error) {
     if (error instanceof OrderValidationError) {
+      logOrdersPost({
+        outcome: "validation_rejected",
+        status: 422,
+        reason: "order_validation",
+        durationMs: Date.now() - startedAt,
+      });
       return NextResponse.json({ ok: false, error: error.message }, { status: 422 });
     }
     if (error instanceof Error) {
+      logOrdersPost({
+        outcome: "server_error",
+        status: 502,
+        reason: "order_create_failed",
+        errorName: error.name,
+        durationMs: Date.now() - startedAt,
+      });
       return NextResponse.json({ ok: false, error: "Order could not be placed" }, { status: 502 });
     }
+    logOrdersPost({
+      outcome: "server_error",
+      status: 500,
+      reason: "unknown_error",
+      durationMs: Date.now() - startedAt,
+    });
     return NextResponse.json({ ok: false, error: "Internal server error" }, { status: 500 });
   }
 }
