@@ -120,7 +120,11 @@ export default async function ChairLandingPage() {
         <p className="mb-4 text-sm text-slate-500">
           {formattedPrice} جنيه{folded > 0 ? " شامل الشحن" : ""} — معاينة قبل الدفع، والدفع عند الاستلام. تأكيد الطلب خلال 24–48 ساعة، والتوصيل خلال 2–5 أيام عمل.
         </p>
-        <ChairOrderForm productId={product.id} price={displayPrice} />
+        <ChairOrderForm
+          productId={product.id}
+          price={displayPrice}
+          bundlePrice={Math.round((displayPrice * 2 - folded) * 100) / 100}
+        />
       </section>
 
       <a href="#order" className="fixed inset-x-4 bottom-4 z-10 rounded-2xl bg-brand py-4 text-center text-lg font-extrabold text-white shadow-lg">
