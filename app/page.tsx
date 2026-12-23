@@ -1,10 +1,12 @@
+export const revalidate = 60;
+
 import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ProductCard from "@/components/ProductCard";
 import HeroEntrance from "@/components/home/HeroEntrance";
 import HeroVisual from "@/components/hero/HeroVisual";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { withFoldFallback } from "@/lib/products/fold-columns";
 import { defaultLocale, getDictionary } from "@/i18n";
 
@@ -61,7 +63,7 @@ function daysSince(iso: string | null | undefined): number {
 
 export default async function Home() {
   const dict = getDictionary(defaultLocale);
-  const client = await createClient();
+  const client = createPublicClient();
 
   // Section chips come from the `categories` table, and a section is only shown
   // when it actually has published products — an empty chip would lead the

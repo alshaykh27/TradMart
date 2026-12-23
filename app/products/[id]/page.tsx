@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+
+export const revalidate = 60;
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";
@@ -7,7 +9,7 @@ import ProductCard from "@/components/ProductCard";
 import ProductGallery from "@/components/ProductGallery";
 import OrderNowButton from "@/components/OrderNowButton";
 import TrackViewContent from "@/components/marketing/TrackViewContent";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { sanitizeHtmlDescription } from "@/lib/sanitize";
 import { shippingFoldApplied, storefrontPrice } from "@/lib/products/pricing";
 import { withFoldFallback } from "@/lib/products/fold-columns";
@@ -42,7 +44,7 @@ export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
   const { id } = await params;
-  const client = await createClient();
+  const client = createPublicClient();
 
   const { data } = await client
     .from("products")
@@ -60,7 +62,7 @@ export async function generateMetadata({
 export default async function ProductPage({ params }: ProductPageProps) {
   const { id } = await params;
   const dict = getDictionary(defaultLocale);
-  const client = await createClient();
+  const client = createPublicClient();
 
   const { data: product, error } = await withFoldFallback(
     () =>
