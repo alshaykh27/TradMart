@@ -98,22 +98,39 @@ export default function ChairOrderForm({
   }
 
   const inputCls = "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none focus:border-brand";
+  const labelCls = "mb-1 block text-sm font-extrabold text-navy";
   return (
     <form onSubmit={submit} className="space-y-3">
-      <input className={inputCls} placeholder="الاسم بالكامل" value={form.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" />
-      <input className={inputCls} placeholder="رقم التليفون (01xxxxxxxxx)" value={form.phone} onChange={(e) => update("phone", e.target.value)} inputMode="tel" autoComplete="tel" dir="ltr" style={{ textAlign: "right" }} />
-      <select className={inputCls} value={form.governorate} onChange={(e) => update("governorate", e.target.value)}>
-        <option value="">اختر المحافظة</option>
-        {governorates.map((g) => (
-          <option key={g.governorate_id} value={g.governorate_id}>{g.name_ar}</option>
-        ))}
-      </select>
-      <input className={inputCls} placeholder="العنوان بالتفصيل" value={form.address} onChange={(e) => update("address", e.target.value)} autoComplete="street-address" />
+      <div>
+        <label className={labelCls} htmlFor="lp-name">الاسم بالكامل</label>
+        <input id="lp-name" className={inputCls} placeholder="اكتب اسمك" value={form.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" />
+      </div>
+      <div>
+        <label className={labelCls} htmlFor="lp-phone">رقم التليفون</label>
+        <input id="lp-phone" className={inputCls} placeholder="01xxxxxxxxx" value={form.phone} onChange={(e) => update("phone", e.target.value)} inputMode="tel" autoComplete="tel" dir="ltr" style={{ textAlign: "right" }} />
+        <p className="mt-1 text-xs text-slate-500">هنكلمك على الرقم ده لتأكيد الطلب.</p>
+      </div>
+      <div>
+        <label className={labelCls} htmlFor="lp-governorate">المحافظة</label>
+        <select id="lp-governorate" className={inputCls} value={form.governorate} onChange={(e) => update("governorate", e.target.value)}>
+          <option value="">اختر المحافظة</option>
+          {governorates.map((g) => (
+            <option key={g.governorate_id} value={g.governorate_id}>{g.name_ar}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className={labelCls} htmlFor="lp-address">العنوان بالتفصيل</label>
+        <input id="lp-address" className={inputCls} placeholder="الشارع والمنطقة وعلامة مميزة" value={form.address} onChange={(e) => update("address", e.target.value)} autoComplete="street-address" />
+      </div>
       <input className="hidden" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} aria-hidden="true" />
       {error ? <p className="text-sm font-bold text-red-600">{error}</p> : null}
       <button type="submit" disabled={submitting} className="w-full rounded-2xl bg-brand py-4 text-lg font-extrabold text-white disabled:opacity-60">
         {submitting ? "جاري تأكيد الطلب..." : "تأكيد الطلب — الدفع عند الاستلام"}
       </button>
+      <p className="text-center text-sm font-bold text-slate-600">
+        معاينة قبل الدفع — تدفع بس لما تستلم وتشوف المنتج.
+      </p>
     </form>
   );
 }

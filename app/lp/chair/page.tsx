@@ -79,7 +79,11 @@ export default async function ChairLandingPage() {
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">شحن مجاني</span>
         ) : null}
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">الدفع عند الاستلام</span>
+        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">معاينة قبل الدفع</span>
       </div>
+      <p className="mt-3 text-sm font-bold leading-6 text-slate-600">
+        تقدر تعاين المنتج قبل ما تدفع — الدفع عند الاستلام{folded > 0 ? " والشحن مجاني" : ""}.
+      </p>
 
       <a href="#order" className="mt-5 block rounded-2xl bg-brand py-4 text-center text-lg font-extrabold text-white">
         اطلب الآن
@@ -93,6 +97,18 @@ export default async function ChairLandingPage() {
         ))}
       </ul>
 
+      <section className="mt-8">
+        <h2 className="mb-3 text-xl font-extrabold text-navy">شوف الكرسي في الفيديو</h2>
+        <video
+          className="mx-auto aspect-[9/16] w-full max-w-sm rounded-3xl bg-black object-cover"
+          controls
+          playsInline
+          preload="none"
+          poster={images[0]}
+          src="/lp/chair/video"
+        />
+      </section>
+
       {images.slice(1, 4).map((src) => (
         <div key={src} className="relative mt-4 aspect-square w-full overflow-hidden rounded-3xl bg-white">
           <Image src={src} alt={product.name} fill loading="lazy" sizes="(max-width: 640px) 100vw, 576px" className="object-cover" />
@@ -102,7 +118,7 @@ export default async function ChairLandingPage() {
       <section id="order" className="mt-8 scroll-mt-4 rounded-3xl bg-white p-5 shadow-soft">
         <h2 className="mb-1 text-xl font-extrabold text-navy">اطلب دلوقتي</h2>
         <p className="mb-4 text-sm text-slate-500">
-          {formattedPrice} جنيه{folded > 0 ? " شامل الشحن" : ""} — الدفع عند الاستلام. تأكيد الطلب خلال 24–48 ساعة، والتوصيل خلال 2–5 أيام عمل.
+          {formattedPrice} جنيه{folded > 0 ? " شامل الشحن" : ""} — معاينة قبل الدفع، والدفع عند الاستلام. تأكيد الطلب خلال 24–48 ساعة، والتوصيل خلال 2–5 أيام عمل.
         </p>
         <ChairOrderForm productId={product.id} price={displayPrice} />
       </section>
