@@ -60,7 +60,7 @@ export default function ChairOrderForm({
           customerName: form.name.trim(),
           phone,
           country: "EG",
-          cityId: null,
+          cityId: "",
           shippingGovernorate: form.governorate,
           address: form.address.trim(),
           website: form.website,
