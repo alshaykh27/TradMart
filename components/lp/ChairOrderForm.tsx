@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { trackMarketingEvent } from "@/lib/marketing/browser";
 import {
@@ -11,8 +11,30 @@ import {
 } from "@/lib/orders/chair-offer";
 
 type GovernorateOption = { governorate_id: string; name_ar: string };
+type FieldName = "name" | "phone" | "governorate" | "address";
+type FieldErrors = Partial<Record<FieldName, string>>;
 
 const EGYPT_PHONE = /^01[0125][0-9]{8}$/;
+
+/**
+ * Accept the ways people actually type an Egyptian mobile: Arabic-Indic
+ * digits (٠١٠…), spaces/dashes, and +20 / 0020 / 20 prefixes. Returns the
+ * local 01xxxxxxxxx form the order API expects.
+ */
+function normalizePhone(raw: string): string {
+  let digits = raw
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[\s\-()]/g, "");
+  if (digits.startsWith("+20")) digits = `0${digits.slice(3)}`;
+  else if (digits.startsWith("0020")) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith("20") && digits.length === 12) digits = `0${digits.slice(2)}`;
+  return digits;
+}
+
+/** Latin digits, matching the prices as written in the ad. */
+function fmt(value: number): string {
+  return value.toLocaleString("ar-EG-u-nu-latn");
+}
 
 export default function ChairOrderForm({
   productId,
@@ -22,7 +44,9 @@ export default function ChairOrderForm({
   price: number;
 }) {
   const [governorates, setGovernorates] = useState<GovernorateOption[]>([]);
+  const [govState, setGovState] = useState<"loading" | "ready" | "error">("loading");
   const [form, setForm] = useState({ name: "", phone: "", governorate: "", address: "", website: "" });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -31,17 +55,26 @@ export default function ChairOrderForm({
   const savings = chairOfferSavings(qty);
   const checkoutTracked = useRef(false);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadGovernorates = useCallback(() => {
+    setGovState("loading");
     createClient()
       .from("governorate_pricing")
       .select("governorate_id, name_ar")
       .order("name_ar")
       .then(({ data, error: err }) => {
-        if (!cancelled) setGovernorates(err ? [] : (data ?? []));
+        if (err || !data || data.length === 0) {
+          setGovernorates([]);
+          setGovState("error");
+        } else {
+          setGovernorates(data);
+          setGovState("ready");
+        }
       });
-    return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    loadGovernorates();
+  }, [loadGovernorates]);
 
   function update(field: keyof typeof form, value: string) {
     if (!checkoutTracked.current) {
@@ -49,16 +82,37 @@ export default function ChairOrderForm({
       trackMarketingEvent("InitiateCheckout", { contentIds: [productId], value: offerTotal, numItems: qty });
     }
     setForm((f) => ({ ...f, [field]: value }));
+    setFieldErrors((errs) => ({ ...errs, [field]: undefined }));
+  }
+
+  function validate(): { errors: FieldErrors; phone: string } {
+    const phone = normalizePhone(form.phone);
+    const errors: FieldErrors = {};
+    if (form.name.trim().length < 3) errors.name = "اكتب اسمك بالكامل";
+    if (!EGYPT_PHONE.test(phone)) {
+      errors.phone = "اكتب رقم موبايل مصري صحيح من 11 رقم يبدأ بـ01 (مثال: 01xxxxxxxxx)";
+    }
+    if (!form.governorate) errors.governorate = "اختر المحافظة علشان نوصلّك";
+    if (form.address.trim().length < 8) {
+      errors.address = "اكتب العنوان بالتفصيل: الشارع والمنطقة وعلامة مميزة";
+    }
+    return { errors, phone };
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
-    const phone = form.phone.replace(/[\s-]/g, "");
-    if (!form.name.trim()) return setError("اكتب الاسم");
-    if (!EGYPT_PHONE.test(phone)) return setError("اكتب رقم تليفون مصري صحيح يبدأ بـ01");
-    if (!form.governorate) return setError("اختر المحافظة");
-    if (!form.address.trim()) return setError("اكتب العنوان");
+    const { errors, phone } = validate();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError("راجع الخانات اللي تحتها كلام أحمر وكملها، وبعدين أكّد الطلب.");
+      const first = (["name", "phone", "governorate", "address"] as FieldName[]).find((f) => errors[f]);
+      if (first) {
+        document.getElementById(`lp-${first}`)?.focus({ preventScroll: false });
+      }
+      return;
+    }
+    setFieldErrors({});
     setError(null);
     setSubmitting(true);
     try {
@@ -107,10 +161,20 @@ export default function ChairOrderForm({
     );
   }
 
-  const inputCls = "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none focus:border-brand";
+  const inputCls = (field: FieldName) =>
+    `w-full rounded-xl border bg-white px-4 py-3 text-base outline-none focus:border-brand ${
+      fieldErrors[field] ? "border-red-500" : "border-slate-300"
+    }`;
   const labelCls = "mb-1 block text-sm font-extrabold text-navy";
+  const fieldError = (field: FieldName) =>
+    fieldErrors[field] ? (
+      <p id={`lp-${field}-error`} role="alert" className="mt-1 text-sm font-bold text-red-600">
+        {fieldErrors[field]}
+      </p>
+    ) : null;
+
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-3" noValidate>
       <div>
         <span className={labelCls}>اختار العرض — الشحن مجاني والدفع عند الاستلام</span>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="اختار العرض">
@@ -136,11 +200,11 @@ export default function ChairOrderForm({
               >
                 <span className="block text-sm font-extrabold text-navy">{label}</span>
                 <span className="mt-1 block text-lg font-extrabold text-brand">
-                  {chairOfferTotal(q).toLocaleString("ar-EG")} جنيه
+                  {fmt(chairOfferTotal(q))} جنيه
                 </span>
                 {save > 0 ? (
                   <span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                    وفّر {save.toLocaleString("ar-EG")} جنيه
+                    وفّر {fmt(save)} جنيه
                   </span>
                 ) : (
                   <span className="mt-1 inline-block px-2 py-0.5 text-[11px] font-bold text-slate-400">
@@ -153,7 +217,7 @@ export default function ChairOrderForm({
         </div>
         <div className="mt-3 flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3">
           <span className="text-sm font-extrabold text-navy">
-            عايز أكتر؟ كل كرسي إضافي بـ{CHAIR_EXTRA_UNIT.toLocaleString("ar-EG")} جنيه
+            عايز أكتر؟ كل كرسي إضافي بـ{fmt(CHAIR_EXTRA_UNIT)} جنيه
           </span>
           <span className="flex items-center gap-3">
             <button
@@ -161,7 +225,7 @@ export default function ChairOrderForm({
               aria-label="قلل الكمية"
               disabled={qty <= 1}
               onClick={() => setQty((v) => Math.max(1, v - 1))}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 text-lg font-extrabold text-navy disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 text-lg font-extrabold text-navy disabled:opacity-40"
             >
               −
             </button>
@@ -171,16 +235,16 @@ export default function ChairOrderForm({
               aria-label="زود الكمية"
               disabled={qty >= CHAIR_OFFER_MAX_QTY}
               onClick={() => setQty((v) => Math.min(CHAIR_OFFER_MAX_QTY, v + 1))}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-lg font-extrabold text-white disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-lg font-extrabold text-white disabled:opacity-40"
             >
               +
             </button>
           </span>
         </div>
         <p className="mt-2 text-center text-base font-extrabold text-navy">
-          الإجمالي: {offerTotal.toLocaleString("ar-EG")} جنيه شامل الشحن
+          الإجمالي: {fmt(offerTotal)} جنيه شامل الشحن
           {savings > 0 ? (
-            <span className="text-emerald-700"> — وفّرت {savings.toLocaleString("ar-EG")} جنيه</span>
+            <span className="text-emerald-700"> — وفّرت {fmt(savings)} جنيه</span>
           ) : null}
         </p>
         <p className="mt-1 text-center text-xs text-slate-500">
@@ -189,32 +253,90 @@ export default function ChairOrderForm({
       </div>
       <div>
         <label className={labelCls} htmlFor="lp-name">الاسم بالكامل</label>
-        <input id="lp-name" className={inputCls} placeholder="اكتب اسمك" value={form.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" />
+        <input
+          id="lp-name"
+          className={inputCls("name")}
+          placeholder="اكتب اسمك"
+          value={form.name}
+          onChange={(e) => update("name", e.target.value)}
+          autoComplete="name"
+          aria-invalid={Boolean(fieldErrors.name)}
+          aria-describedby={fieldErrors.name ? "lp-name-error" : undefined}
+        />
+        {fieldError("name")}
       </div>
       <div>
         <label className={labelCls} htmlFor="lp-phone">رقم التليفون</label>
-        <input id="lp-phone" className={inputCls} placeholder="01xxxxxxxxx" value={form.phone} onChange={(e) => update("phone", e.target.value)} inputMode="tel" autoComplete="tel" dir="ltr" style={{ textAlign: "right" }} />
-        <p className="mt-1 text-xs text-slate-500">هنكلمك على الرقم ده لتأكيد الطلب.</p>
+        <input
+          id="lp-phone"
+          className={inputCls("phone")}
+          placeholder="01xxxxxxxxx"
+          value={form.phone}
+          onChange={(e) => update("phone", e.target.value)}
+          inputMode="tel"
+          autoComplete="tel"
+          dir="ltr"
+          style={{ textAlign: "right" }}
+          aria-invalid={Boolean(fieldErrors.phone)}
+          aria-describedby={fieldErrors.phone ? "lp-phone-error" : undefined}
+        />
+        {fieldError("phone") ?? (
+          <p className="mt-1 text-xs text-slate-500">هنكلمك على الرقم ده لتأكيد الطلب.</p>
+        )}
       </div>
       <div>
         <label className={labelCls} htmlFor="lp-governorate">المحافظة</label>
-        <select id="lp-governorate" className={inputCls} value={form.governorate} onChange={(e) => update("governorate", e.target.value)}>
-          <option value="">اختر المحافظة</option>
+        <select
+          id="lp-governorate"
+          className={inputCls("governorate")}
+          value={form.governorate}
+          onChange={(e) => update("governorate", e.target.value)}
+          disabled={govState !== "ready"}
+          aria-invalid={Boolean(fieldErrors.governorate)}
+          aria-describedby={fieldErrors.governorate ? "lp-governorate-error" : undefined}
+        >
+          <option value="">
+            {govState === "loading" ? "جاري تحميل المحافظات..." : "اختر المحافظة"}
+          </option>
           {governorates.map((g) => (
             <option key={g.governorate_id} value={g.governorate_id}>{g.name_ar}</option>
           ))}
         </select>
+        {govState === "error" ? (
+          <p role="alert" className="mt-1 text-sm font-bold text-red-600">
+            المحافظات ما اتحملتش، ممكن يكون النت ضعيف.{" "}
+            <button type="button" onClick={loadGovernorates} className="underline">
+              حاول تاني
+            </button>
+          </p>
+        ) : (
+          fieldError("governorate")
+        )}
       </div>
       <div>
         <label className={labelCls} htmlFor="lp-address">العنوان بالتفصيل</label>
-        <input id="lp-address" className={inputCls} placeholder="الشارع والمنطقة وعلامة مميزة" value={form.address} onChange={(e) => update("address", e.target.value)} autoComplete="street-address" />
+        <input
+          id="lp-address"
+          className={inputCls("address")}
+          placeholder="الشارع والمنطقة وعلامة مميزة"
+          value={form.address}
+          onChange={(e) => update("address", e.target.value)}
+          autoComplete="street-address"
+          aria-invalid={Boolean(fieldErrors.address)}
+          aria-describedby={fieldErrors.address ? "lp-address-error" : undefined}
+        />
+        {fieldError("address")}
       </div>
       <input className="hidden" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} aria-hidden="true" />
-      {error ? <p className="text-sm font-bold text-red-600">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          {error}
+        </p>
+      ) : null}
       <button type="submit" disabled={submitting} className="w-full rounded-2xl bg-brand py-4 text-lg font-extrabold text-white disabled:opacity-60">
         {submitting
           ? "جاري تأكيد الطلب..."
-          : `تأكيد الطلب — ${offerTotal.toLocaleString("ar-EG")} جنيه عند الاستلام`}
+          : `تأكيد الطلب — ${fmt(offerTotal)} جنيه عند الاستلام`}
       </button>
       <p className="text-center text-sm font-bold text-slate-600">
         معاينة قبل الدفع — تدفع بس لما تستلم وتشوف المنتج.

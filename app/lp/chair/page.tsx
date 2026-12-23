@@ -3,9 +3,11 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import TrackViewContent from "@/components/marketing/TrackViewContent";
 import ChairOrderForm from "@/components/lp/ChairOrderForm";
+import StickyOrderCta from "@/components/lp/StickyOrderCta";
 import { createPublicClient } from "@/lib/supabase/public";
 import { shippingFoldApplied, storefrontPrice } from "@/lib/products/pricing";
 import { withFoldFallback } from "@/lib/products/fold-columns";
+import { chairOfferSavings, chairOfferTotal } from "@/lib/orders/chair-offer";
 
 export const revalidate = 60;
 
@@ -23,6 +25,11 @@ const FEATURES = [
   "يتحمل حتى 150 كجم",
   "خفيف وسهل تنقله لأي مكان",
 ];
+
+/** Latin digits, matching the price as written in the ad (549, not ٥٤٩). */
+function fmt(value: number): string {
+  return value.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 });
+}
 
 export default async function ChairLandingPage() {
   const client = createPublicClient();
@@ -47,7 +54,7 @@ export default async function ChairLandingPage() {
   const basePrice = Number(product.price);
   const folded = shippingFoldApplied(product.shipping_included, product.shipping_fold);
   const displayPrice = storefrontPrice(basePrice, product.shipping_included, product.shipping_fold);
-  const formattedPrice = displayPrice.toLocaleString("ar-EG", { maximumFractionDigits: 2 });
+  const formattedPrice = fmt(displayPrice);
 
   const images = Array.isArray(product.images)
     ? (product.images as unknown as string[]).filter(
@@ -61,17 +68,17 @@ export default async function ChairLandingPage() {
       <TrackViewContent productId={product.id} productName={product.name} price={displayPrice} />
 
       {images[0] ? (
-        <div className="relative aspect-square w-full overflow-hidden rounded-3xl bg-white">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-white sm:aspect-square">
           <Image src={images[0]} alt={product.name} fill priority sizes="(max-width: 640px) 100vw, 576px" className="object-cover" />
         </div>
       ) : null}
 
-      <h1 className="mt-5 text-2xl font-extrabold text-navy">{product.name}</h1>
+      <h1 className="mt-4 text-2xl font-extrabold text-navy">{product.name}</h1>
       <p className="mt-2 text-base leading-7 text-slate-600">
         كرسي صلاة بمقعد مبطن وقاعدة معدنية ثابتة، عملي وخفيف وسهل تنقله لأي مكان في البيت أو المسجد.
       </p>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <p className="text-3xl font-extrabold text-brand">
           {formattedPrice} <span className="text-sm font-medium text-slate-500">جنيه</span>
         </p>
@@ -81,12 +88,22 @@ export default async function ChairLandingPage() {
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">الدفع عند الاستلام</span>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">معاينة قبل الدفع</span>
       </div>
+
+      <a
+        href="#order"
+        className="mt-3 block rounded-2xl border-2 border-emerald-100 bg-emerald-50 px-4 py-3 text-center text-sm font-extrabold leading-6 text-emerald-800"
+      >
+        عرض الكمية: كرسيين بـ{fmt(chairOfferTotal(2))} جنيه (وفّر {fmt(chairOfferSavings(2))}) ·
+        3 كراسي بـ{fmt(chairOfferTotal(3))} جنيه (وفّر {fmt(chairOfferSavings(3))}) — الشحن مجاني
+      </a>
+
       <p className="mt-3 text-sm font-bold leading-6 text-slate-600">
         تقدر تعاين المنتج قبل ما تدفع — الدفع عند الاستلام{folded > 0 ? " والشحن مجاني" : ""}.
+        تأكيد الطلب خلال 24–48 ساعة، والتوصيل خلال 2–5 أيام عمل.
       </p>
 
-      <a href="#order" className="mt-5 block rounded-2xl bg-brand py-4 text-center text-lg font-extrabold text-white">
-        اطلب الآن
+      <a href="#order" className="mt-4 block rounded-2xl bg-brand py-4 text-center text-lg font-extrabold text-white">
+        اطلب الآن — الدفع عند الاستلام
       </a>
 
       <ul className="mt-6 space-y-2">
@@ -123,9 +140,7 @@ export default async function ChairLandingPage() {
         <ChairOrderForm productId={product.id} price={displayPrice} />
       </section>
 
-      <a href="#order" className="fixed inset-x-4 bottom-4 z-10 rounded-2xl bg-brand py-4 text-center text-lg font-extrabold text-white shadow-lg">
-        اطلب الآن — {formattedPrice} جنيه
-      </a>
+      <StickyOrderCta priceLabel={formattedPrice} />
     </main>
   );
 }
