@@ -9,6 +9,7 @@ import {
   chairOfferSavings,
   chairOfferTotal,
 } from "@/lib/orders/chair-offer";
+import { safeCustomerError } from "@/lib/orders/customer-message";
 
 type GovernorateOption = { governorate_id: string; name_ar: string };
 type FieldName = "name" | "phone" | "governorate" | "address";
@@ -133,7 +134,7 @@ export default function ChairOrderForm({
       });
       const result = (await res.json()) as { ok?: boolean; id?: string; total?: number; eventId?: string; error?: string };
       if (!res.ok || !result.ok || !result.id) {
-        setError(result.error ?? "حصل خطأ، حاول تاني");
+        setError(safeCustomerError(result.error));
         setSubmitting(false);
         return;
       }
@@ -145,7 +146,7 @@ export default function ChairOrderForm({
       });
       setDone(true);
     } catch {
-      setError("حصل خطأ في الاتصال، حاول تاني");
+      setError(safeCustomerError(null));
       setSubmitting(false);
     }
   }
