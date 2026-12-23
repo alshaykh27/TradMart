@@ -188,10 +188,6 @@ export function metaBrowserParams(
 
   const params: Record<string, unknown> = {};
 
-  if (input.eventId) {
-    params.eventID = input.eventId;
-  }
-
   if (typeof input.value === "number" && Number.isFinite(input.value)) {
     params.value = roundMoney(input.value);
     params.currency = input.currency ?? MARKETING_CURRENCY;

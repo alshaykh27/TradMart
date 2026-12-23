@@ -44,7 +44,13 @@ export function trackMarketingEvent(
 
   try {
     if (typeof globals.fbq === "function") {
-      globals.fbq("track", event, metaBrowserParams(event, input) ?? {});
+      globals.fbq(
+        "track",
+        event,
+        metaBrowserParams(event, input) ?? {},
+        // Meta dedup key goes in the options argument, not params.
+        input.eventId ? { eventID: input.eventId } : undefined,
+      );
     }
   } catch {
     // Analytics is best-effort; swallow.
