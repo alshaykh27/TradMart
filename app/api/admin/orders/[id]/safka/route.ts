@@ -8,6 +8,8 @@ import {
   chairOfferCommission,
   isChairOfferOrder,
 } from "@/lib/orders/chair-offer";
+import { foldedOrderCommission } from "@/lib/orders/pricing";
+import { allLinesFolded } from "@/lib/products/pricing";
 
 /**
  * POST /api/admin/orders/[id]/safka — deliberately-manual forwarding of ONE
@@ -56,6 +58,20 @@ export async function POST(
     );
   }
 
+  // Never send the same order to Safka twice: an order that already carries
+  // a Safka id was forwarded (automatically or manually) and re-sending
+  // would duplicate it at Safka.
+  if (order.safka_order_id) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `تم إرساله مسبقًا — رقم الأمر: ${order.safka_order_id}`,
+        safkaOrderId: order.safka_order_id,
+      },
+      { status: 409 },
+    );
+  }
+
   const { data: items, error: itemsError } = await admin
     .from("order_items")
     .select("product_id, quantity")
@@ -78,7 +94,9 @@ export async function POST(
   ];
   const { data: products, error: productsError } = await admin
     .from("products")
-    .select("id, name, cost_price, safka_product_id, commission, variants")
+    .select(
+      "id, name, cost_price, safka_product_id, commission, variants, shipping_included",
+    )
     .in("id", productIds);
 
   if (productsError || !products) {
@@ -123,6 +141,39 @@ export async function POST(
       Number(order.total),
       onlyItem.quantity,
       Number(chair?.cost_price ?? 225),
+      safkaShippingFee,
+    );
+  } else if (
+    allLinesFolded(
+      items.map(
+        (item) =>
+          item.product_id
+            ? productById.get(item.product_id)?.shipping_included === true
+            : false,
+      ),
+    )
+  ) {
+    // Free-shipping (folded) order: customer total is fixed at the
+    // advertised price, so commission is total - cost - real shipping.
+    // Per-unit commission x qty would overstate it for far governorates
+    // (e.g. chair 499 total, 110 shipping: 164, not 189).
+    const { data: governorateRow } = await admin
+      .from("governorate_pricing")
+      .select("safka_shipping_fee")
+      .eq("governorate_id", order.shipping_governorate)
+      .maybeSingle();
+    const safkaShippingFee = Number(
+      governorateRow?.safka_shipping_fee ?? order.shipping_fee ?? 85,
+    );
+    const costTotal = items.reduce((sum, item) => {
+      const product = item.product_id
+        ? productById.get(item.product_id)
+        : undefined;
+      return sum + Number(product?.cost_price ?? 0) * item.quantity;
+    }, 0);
+    commissionTotal = foldedOrderCommission(
+      Number(order.total),
+      costTotal,
       safkaShippingFee,
     );
   }

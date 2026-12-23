@@ -96,14 +96,17 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   const description = sanitizeHtmlDescription(product.description);
   const basePrice = Number(product.price);
-  // Display-only fold: the customer sees cost + commission + shipping_fold with
-  // a free-shipping badge; orders and Safka keep charging `basePrice`.
+  // Folded shipping: the customer sees cost + commission + shipping_fold with
+  // a free-shipping badge, and that displayed price is the fixed charged
+  // total (see lib/orders/create.ts). Pixel events must carry the same
+  // displayed price, not the base price.
   const folded = shippingFoldApplied(product.shipping_included, product.shipping_fold);
-  const formattedPrice = storefrontPrice(
+  const displayPrice = storefrontPrice(
     basePrice,
     product.shipping_included,
     product.shipping_fold,
-  ).toLocaleString("ar-EG", {
+  );
+  const formattedPrice = displayPrice.toLocaleString("ar-EG", {
     maximumFractionDigits: 2,
   });
   const unavailable = (product.stock ?? 0) <= 0;
@@ -151,7 +154,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       <TrackViewContent
         productId={product.id}
         productName={product.name}
-        price={Number(product.price)}
+        price={displayPrice}
       />
 
       <main className="flex-1 pb-28 lg:pb-0">
@@ -214,7 +217,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                   mode="buy"
                   full={false}
                   productName={product.name}
-                  price={Number(product.price)}
+                  price={displayPrice}
                 />
                 <OrderNowButton
                   productId={product.id}
@@ -223,7 +226,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                   variant="ghost"
                   full={false}
                   productName={product.name}
-                  price={Number(product.price)}
+                  price={displayPrice}
                 />
               </div>
 
@@ -354,7 +357,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               mode="buy"
               full
               productName={product.name}
-              price={Number(product.price)}
+              price={displayPrice}
             />
           </div>
         </div>

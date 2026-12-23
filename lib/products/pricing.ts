@@ -58,9 +58,10 @@ export function shippingFoldApplied(
 
 /**
  * Storefront price for a product row: base (cost + commission) plus the folded
- * shipping — `585` for base 500 + fold 85. DISPLAY ONLY: orders and Safka
- * continue to use the plain `price`, so this helper must never reach the order
- * pipeline (lib/orders/*, lib/safka/order-payload.ts) or the margin math.
+ * shipping — `585` for base 500 + fold 85. This is the fixed price the
+ * customer is promised: lib/orders/create.ts charges exactly this total for
+ * an all-folded cart (the governorate fee difference comes out of
+ * commission), so the advertised price and the charged price cannot drift.
  */
 export function storefrontPrice(
   price: number,
