@@ -11,15 +11,20 @@ const EGYPT_PHONE = /^01[0125][0-9]{8}$/;
 export default function ChairOrderForm({
   productId,
   price,
+  bundlePrice,
 }: {
   productId: string;
   price: number;
+  /** Total for 2 chairs: 2 x base price + one shipping fee (fold counted once). */
+  bundlePrice: number;
 }) {
   const [governorates, setGovernorates] = useState<GovernorateOption[]>([]);
   const [form, setForm] = useState({ name: "", phone: "", governorate: "", address: "", website: "" });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const [qty, setQty] = useState<1 | 2>(1);
+  const totalPrice = qty === 2 ? bundlePrice : price;
   const checkoutTracked = useRef(false);
 
   useEffect(() => {
@@ -37,7 +42,7 @@ export default function ChairOrderForm({
   function update(field: keyof typeof form, value: string) {
     if (!checkoutTracked.current) {
       checkoutTracked.current = true;
-      trackMarketingEvent("InitiateCheckout", { contentIds: [productId], value: price, numItems: 1 });
+      trackMarketingEvent("InitiateCheckout", { contentIds: [productId], value: totalPrice, numItems: qty });
     }
     setForm((f) => ({ ...f, [field]: value }));
   }
@@ -64,7 +69,7 @@ export default function ChairOrderForm({
           shippingGovernorate: form.governorate,
           address: form.address.trim(),
           website: form.website,
-          items: [{ productId, qty: 1 }],
+          items: [{ productId, qty }],
         }),
       });
       const result = (await res.json()) as { ok?: boolean; id?: string; total?: number; eventId?: string; error?: string };
@@ -76,8 +81,8 @@ export default function ChairOrderForm({
       trackMarketingEvent("Purchase", {
         eventId: result.eventId ?? null,
         contentIds: [productId],
-        value: typeof result.total === "number" ? result.total : price,
-        numItems: 1,
+        value: typeof result.total === "number" ? result.total : totalPrice,
+        numItems: qty,
       });
       setDone(true);
     } catch {
@@ -101,6 +106,28 @@ export default function ChairOrderForm({
   const labelCls = "mb-1 block text-sm font-extrabold text-navy";
   return (
     <form onSubmit={submit} className="space-y-3">
+      <div>
+        <span className={labelCls}>اختر العرض</span>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setQty(1)}
+            className={`rounded-xl border px-3 py-3 text-base font-extrabold ${qty === 1 ? "border-brand bg-brand/5 text-navy" : "border-slate-300 bg-white text-slate-600"}`}
+          >
+            كرسي واحد
+            <span className="block text-sm font-bold">{price.toLocaleString("ar-EG")} جنيه</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setQty(2)}
+            className={`rounded-xl border px-3 py-3 text-base font-extrabold ${qty === 2 ? "border-brand bg-brand/5 text-navy" : "border-slate-300 bg-white text-slate-600"}`}
+          >
+            كرسيين
+            <span className="block text-sm font-bold">{bundlePrice.toLocaleString("ar-EG")} جنيه</span>
+          </button>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">الشحن مجاني في العرضين، والدفع عند الاستلام بعد المعاينة.</p>
+      </div>
       <div>
         <label className={labelCls} htmlFor="lp-name">الاسم بالكامل</label>
         <input id="lp-name" className={inputCls} placeholder="اكتب اسمك" value={form.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" />
