@@ -155,19 +155,22 @@ describe("storefront wiring", () => {
     const source = await read("components/Footer.tsx");
     assert.equal(/href="#social"/.test(source), false, "no placeholder social anchors");
     assert.equal(/href="#whatsapp"/.test(source), false, "no placeholder whatsapp anchors");
-    assert.match(source, /import \{ connection \} from "next\/server"/);
-    assert.match(source, /await connection\(\)/);
+    // No connection(): it forced dynamic rendering (private, no-store) on
+    // every route. Freshness comes from the tagged 60s cache in
+    // lib/settings, invalidated on admin save.
+    assert.equal(/^\s*await connection\(\)/m.test(source), false);
+    assert.equal(/from "next\/server"/.test(source), false);
     assert.match(source, /await getSocialSettings\(\)/);
-    // connection() must come before the read, or the links freeze at build.
-    const connectionAt = source.indexOf("await connection()");
-    const readAt = source.indexOf("await getSocialSettings()");
-    assert.ok(connectionAt > -1 && readAt > -1 && connectionAt < readAt);
+    const route = await read("app/api/admin/settings/route.ts");
+    assert.match(route, /revalidateTag\(SOCIAL_SETTINGS_TAG/);
   });
 
   it("the settings reader is server-only and fails open", async () => {
     const source = await read("lib/settings.ts");
     assert.match(source, /^import "server-only";/);
-    assert.match(source, /export async function getSocialSettings/);
+    assert.match(source, /export const getSocialSettings/);
+    assert.match(source, /unstable_cache/);
+    assert.match(source, /revalidate: 60/);
     // A failure must degrade to no links, never throw into the page render.
     assert.match(source, /if \(error\) return \{ facebookUrl: null, whatsappNumber: null \}/);
   });

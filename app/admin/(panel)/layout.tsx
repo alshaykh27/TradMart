@@ -2,6 +2,12 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/auth";
 import AdminNav from "@/components/admin/AdminNav";
 
+// The panel reads the session cookie and settings rows (including token
+// presence). It must never be prerendered or ISR-cached — previously the
+// root layout's PixelScripts connection() forced that implicitly; now that
+// storefront pages are cacheable, state it explicitly here.
+export const dynamic = "force-dynamic";
+
 export default async function AdminPanelLayout({
   children,
 }: {

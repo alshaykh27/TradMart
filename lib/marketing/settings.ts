@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SETTINGS_ID } from "@/lib/settings";
 import {
@@ -41,18 +42,41 @@ export async function getMarketingSettings(): Promise<MarketingSettings> {
   return normaliseMarketingSettings(data);
 }
 
+/** Cache tag invalidated by PATCH /api/admin/settings after a save. */
+export const PUBLIC_MARKETING_CONFIG_TAG = "public-marketing-config";
+
 /**
  * The storefront projection: Pixel IDs only, and no access tokens. This is the
  * only shape the browser is ever allowed to see.
+ *
+ * Cached for 60s so storefront pages can be ISR-cached instead of rendering
+ * dynamically on every request (the old `connection()` in PixelScripts forced
+ * `private, no-store` on every route). The query below selects ONLY the two
+ * ID columns, so an access token never even enters this cache entry. An admin
+ * save invalidates the tag immediately; the 60s window is just the backstop.
  */
-export async function getPublicMarketingConfig(): Promise<PublicMarketingConfig> {
-  try {
-    return buildPublicConfig(await getMarketingSettings());
-  } catch {
-    // Marketing tracking must never take the storefront down.
-    return { metaPixelId: null, tiktokPixelId: null };
-  }
-}
+export const getPublicMarketingConfig: () => Promise<PublicMarketingConfig> =
+  unstable_cache(
+    async (): Promise<PublicMarketingConfig> => {
+      try {
+        const admin = createAdminClient();
+        const { data, error } = await admin
+          .from("settings")
+          .select("meta_pixel_id, tiktok_pixel_id")
+          .eq("id", SETTINGS_ID)
+          .maybeSingle();
+        if (error || !data) {
+          return { metaPixelId: null, tiktokPixelId: null };
+        }
+        return buildPublicConfig(normaliseMarketingSettings(data));
+      } catch {
+        // Marketing tracking must never take the storefront down.
+        return { metaPixelId: null, tiktokPixelId: null };
+      }
+    },
+    [PUBLIC_MARKETING_CONFIG_TAG],
+    { revalidate: 60, tags: [PUBLIC_MARKETING_CONFIG_TAG] },
+  );
 
 /** Which platform integrations are currently switched on. */
 export async function getMarketingPlatforms(): Promise<MarketingPlatforms> {

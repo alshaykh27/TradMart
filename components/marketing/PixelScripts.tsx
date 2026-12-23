@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import { getPublicMarketingConfig } from "@/lib/marketing/settings";
 import { isValidMetaPixelId, isValidTikTokPixelId } from "@/lib/marketing/config";
 
@@ -28,16 +27,14 @@ function tiktokSnippet(pixelId: string): string {
 }
 
 export default async function PixelScripts() {
-  // WITHOUT THIS, THE PIXEL ID WOULD BE FROZEN AT BUILD TIME.
+  // NO `connection()` HERE — IT FORCED DYNAMIC RENDERING ON EVERY ROUTE.
   //
-  // This component lives in the root layout, so it also renders for routes that
-  // are otherwise prerendered (/cart and /admin/login were both static). Their
-  // HTML would be baked during `next build`, freezing whatever Pixel IDs were
-  // configured at that moment — the owner could then only change a pixel by
-  // redeploying, which defeats the point of making it an admin setting.
-  // `connection()` ends prerendering here, so the read below happens per request
-  // and a change in /admin/settings/marketing takes effect on the next page view.
-  await connection();
+  // This component lives in the root layout, so the old `await connection()`
+  // made every page render per request (`Cache-Control: private, no-store`),
+  // including the ad landing page. Instead, getPublicMarketingConfig() is
+  // cached for 60s and tagged: an /admin/settings/marketing save invalidates
+  // the tag, so a pixel change still takes effect on the next page view (60s
+  // worst case), while storefront pages stay ISR-cacheable.
 
   const config = await getPublicMarketingConfig();
 

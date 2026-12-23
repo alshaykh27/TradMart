@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import Link from "next/link";
-import { connection } from "next/server";
 import type { Dictionary } from "@/i18n";
 import { getSocialSettings } from "@/lib/settings";
 import { whatsappChatLink } from "@/lib/social/links";
@@ -13,16 +12,13 @@ type SocialIconEntry = {
 };
 
 export default async function Footer({ dict }: { dict: Dictionary }) {
-  // WITHOUT THIS THE SOCIAL LINKS WOULD BE FROZEN AT BUILD TIME.
+  // NO `connection()` HERE — IT FORCED DYNAMIC RENDERING ON EVERY ROUTE.
   //
-  // This component renders on routes that are otherwise prerendered (/cart
-  // among them), so a read without connection() would bake whatever links were
-  // configured during `next build` — the owner could then only change a link
-  // by redeploying, defeating the point of making it an admin setting. Same
-  // reasoning as components/marketing/PixelScripts. The links below therefore
-  // re-read on every request and an /admin/settings/social change takes effect
-  // on the next page view.
-  await connection();
+  // getSocialSettings() is cached for 60s and tagged: an
+  // /admin/settings/social save invalidates the tag, so a link change still
+  // takes effect on the next page view (60s worst case), while storefront
+  // pages stay ISR-cacheable. Same reasoning as
+  // components/marketing/PixelScripts.
 
   const social = await getSocialSettings();
   const whatsappHref = whatsappChatLink(social.whatsappNumber);
