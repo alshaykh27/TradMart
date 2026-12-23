@@ -5,6 +5,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getShippingSettings } from "@/lib/settings";
 import { computeOrderTotals, roundMoney } from "./pricing";
 import { buildOrderLines, OrderValidationError } from "./lines";
+import {
+  CHAIR_PRODUCT_ID,
+  chairOfferCommission,
+  chairOfferTotal,
+  isValidChairOfferQty,
+} from "./chair-offer";
 import { resolveSafkaPropertyId } from "@/lib/safka/order-payload";
 import { resolveOrderCity } from "@/lib/safka/cities";
 import { sendSafkaOrder } from "@/lib/safka/orders";
@@ -48,6 +54,12 @@ export type CreateOrderInput = {
   shippingGovernorate: string;
   address: string;
   items: OrderItemInput[];
+  /**
+   * /lp/chair bundle offer: exactly the chair product, priced server-side
+   * (1 = 549, 2 = 999, each extra +450, shipping included once). The
+   * browser sends no price; anything else with this flag is rejected.
+   */
+  chairOffer?: boolean;
 };
 
 export type CreateOrderResult = {
@@ -131,6 +143,13 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     unique.set(item.productId, item.qty);
   }
 
+  const chairOfferQty = input.chairOffer ? unique.get(CHAIR_PRODUCT_ID) : undefined;
+  if (input.chairOffer) {
+    if (unique.size !== 1 || chairOfferQty === undefined || !isValidChairOfferQty(chairOfferQty)) {
+      throw new OrderValidationError("Invalid offer");
+    }
+  }
+
   const ids = [...unique.keys()];
 
   const admin = createAdminClient();
@@ -174,15 +193,15 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   });
 
   const shippingSettings = await getShippingSettings();
+  const safkaShippingFee = roundMoney(Number(governorateRow.safka_shipping_fee));
   const shippingFee = roundMoney(
-    Number(governorateRow.safka_shipping_fee) +
-      Number(shippingSettings.shippingMarkup),
+    safkaShippingFee + Number(shippingSettings.shippingMarkup),
   );
 
   const { data: products, error } = await admin
     .from("products")
     .select(
-      "id, name, price, stock, is_published, status, safka_product_id, commission, variants",
+      "id, name, price, cost_price, stock, is_published, status, safka_product_id, commission, variants",
     )
     .in("id", ids);
 
@@ -192,7 +211,21 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
 
   const { rows, subtotal } = buildOrderLines(unique, products ?? []);
 
-  const totals = computeOrderTotals(subtotal, shippingFee);
+  // Bundle offer: customer total is fixed (shipping included once), so the
+  // stored subtotal is total minus this governorate's shipping fee, and the
+  // line price is that subtotal split per chair. Commission is exact:
+  // total - cost x qty - Safka shipping (once).
+  let totals = computeOrderTotals(subtotal, shippingFee);
+  let commissionTotal: number | null = null;
+  if (input.chairOffer && chairOfferQty !== undefined) {
+    const offerTotal = chairOfferTotal(chairOfferQty);
+    const offerSubtotal = roundMoney(offerTotal - shippingFee);
+    rows[0].price = roundMoney(offerSubtotal / chairOfferQty);
+    totals = { subtotal: offerSubtotal, shippingFee, total: offerTotal };
+    const chair = (products ?? []).find((product) => product.id === CHAIR_PRODUCT_ID);
+    const unitCost = Number(chair?.cost_price ?? 225);
+    commissionTotal = chairOfferCommission(offerTotal, chairOfferQty, unitCost, safkaShippingFee);
+  }
 
   const orderRow: TablesInsert<"orders"> = {
     customer_name: customerName,
@@ -271,6 +304,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         shippingGovernorate,
         total: totals.total,
         note: "",
+        commissionTotal,
         lines: safkaLines,
       },
       { mode: "checkout" },

@@ -1,0 +1,73 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  chairOfferTotal,
+  chairOfferSavings,
+  chairOfferCommission,
+  isChairOfferOrder,
+  isValidChairOfferQty,
+} from "../lib/orders/chair-offer.ts";
+import { buildSafkaOrderPayload } from "../lib/safka/order-payload.ts";
+
+describe("chair offer totals", () => {
+  it("prices 1 / 2 / 3+ chairs with the bundle discount", () => {
+    assert.equal(chairOfferTotal(1), 549);
+    assert.equal(chairOfferTotal(2), 999);
+    assert.equal(chairOfferTotal(3), 1449);
+    assert.equal(chairOfferTotal(4), 1899);
+    assert.equal(chairOfferTotal(10), 4599);
+  });
+
+  it("savings vs buying one by one", () => {
+    assert.equal(chairOfferSavings(1), 0);
+    assert.equal(chairOfferSavings(2), 99);
+    assert.equal(chairOfferSavings(3), 198);
+  });
+
+  it("rejects invalid quantities", () => {
+    assert.equal(isValidChairOfferQty(0), false);
+    assert.equal(isValidChairOfferQty(11), false);
+    assert.equal(isValidChairOfferQty(1.5), false);
+    assert.throws(() => chairOfferTotal(0));
+  });
+});
+
+describe("chair offer commission (total - cost x qty - shipping once)", () => {
+  it("Cairo 85 shipping: 1 chair = 239, 2 chairs = 464, 3 = 689", () => {
+    assert.equal(chairOfferCommission(549, 1, 225, 85), 239);
+    assert.equal(chairOfferCommission(999, 2, 225, 85), 464);
+    assert.equal(chairOfferCommission(1449, 3, 225, 85), 689);
+  });
+
+  it("far governorate 110 shipping comes out of commission, total fixed", () => {
+    assert.equal(chairOfferCommission(999, 2, 225, 110), 439);
+    assert.equal(chairOfferCommission(549, 1, 225, 110), 214);
+  });
+
+  it("recognises stored offer orders by total + qty", () => {
+    assert.equal(isChairOfferOrder(999, 2), true);
+    assert.equal(isChairOfferOrder(1013, 2), false);
+    assert.equal(isChairOfferOrder(549, 1), true);
+  });
+});
+
+describe("Safka payload with commission override", () => {
+  it("sends offer total and exact commission, qty as string", () => {
+    const { payload } = buildSafkaOrderPayload({
+      clientName: "محمد اختبار",
+      phone: "01126691937",
+      address: "القاهرة",
+      cityId: null,
+      shippingGovernorate: "gov-id",
+      total: 999,
+      note: "",
+      commissionTotal: 464,
+      lines: [
+        { safkaProductId: "safka-chair", safkaPropertyId: "prop", quantity: 2, commission: 239 },
+      ],
+    });
+    assert.equal(payload.total, 999);
+    assert.equal(payload.commission, 464);
+    assert.deepEqual(payload.items, [{ product: "safka-chair", property: "prop", qty: "2" }]);
+  });
+});

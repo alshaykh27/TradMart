@@ -59,6 +59,7 @@ export async function POST(request: Request) {
       shippingGovernorate: parsed.data.shippingGovernorate,
       address: parsed.data.address,
       items: parsed.data.items,
+      chairOffer: parsed.data.offer === "chair",
     });
 
     // Best-effort, and deliberately NOT awaited: the customer's order is
