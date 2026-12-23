@@ -110,6 +110,12 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
     ? round2(orderItems.reduce((sum, item) => sum + linePrice(item) * item.quantity, 0))
     : Number(order.subtotal);
   const extraShipping = shippingFree ? Math.max(0, round2(orderTotal - foldedSubtotal)) : 0;
+  // Bundle-offer orders (/lp/chair): the discounted total is below the
+  // folded list price, so show the actual per-chair offer price instead.
+  const bundleLinePrice =
+    shippingFree && orderItems.length === 1 && foldedSubtotal > orderTotal
+      ? round2(orderTotal / Math.max(1, orderItems[0].quantity))
+      : null;
   const shownSubtotal = shippingFree ? round2(orderTotal - extraShipping) : Number(order.subtotal);
 
   const shortId = order.id.slice(0, 8);
@@ -234,7 +240,7 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
                     {item.product_id ? (nameById.get(item.product_id) ?? "—") : "—"}
                   </span>
                   <span className="shrink-0 text-sm font-semibold text-slate-500">
-                    {formatPrice(linePrice(item))} {dict.products.currency} ×{" "}
+                    {formatPrice(bundleLinePrice ?? linePrice(item))} {dict.products.currency} ×{" "}
                     {item.quantity}
                   </span>
                 </li>

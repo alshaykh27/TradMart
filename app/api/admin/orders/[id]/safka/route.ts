@@ -3,6 +3,11 @@ import { isAdmin } from "@/lib/admin/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSafkaOrdersEnabled, sendSafkaOrder } from "@/lib/safka/orders";
 import { resolveSafkaPropertyId } from "@/lib/safka/order-payload";
+import {
+  CHAIR_PRODUCT_ID,
+  chairOfferCommission,
+  isChairOfferOrder,
+} from "@/lib/orders/chair-offer";
 
 /**
  * POST /api/admin/orders/[id]/safka — deliberately-manual forwarding of ONE
@@ -39,7 +44,7 @@ export async function POST(
   const { data: order, error: orderError } = await admin
     .from("orders")
     .select(
-      "id, customer_name, phone, address, city_id, shipping_governorate, subtotal, total, safka_order_id",
+      "id, customer_name, phone, address, city_id, shipping_governorate, subtotal, shipping_fee, total, safka_order_id",
     )
     .eq("id", id)
     .maybeSingle();
@@ -73,7 +78,7 @@ export async function POST(
   ];
   const { data: products, error: productsError } = await admin
     .from("products")
-    .select("id, name, safka_product_id, commission, variants")
+    .select("id, name, cost_price, safka_product_id, commission, variants")
     .in("id", productIds);
 
   if (productsError || !products) {
@@ -95,6 +100,33 @@ export async function POST(
     };
   });
 
+  // Bundle-offer orders (/lp/chair) carry a discounted total, so commission
+  // must be total - cost x qty - Safka shipping (once), never per-unit
+  // commission x qty. Detected from the stored total + quantity.
+  let commissionTotal: number | null = null;
+  const onlyItem = items.length === 1 ? items[0] : null;
+  if (
+    onlyItem &&
+    onlyItem.product_id === CHAIR_PRODUCT_ID &&
+    isChairOfferOrder(Number(order.total), onlyItem.quantity)
+  ) {
+    const { data: governorateRow } = await admin
+      .from("governorate_pricing")
+      .select("safka_shipping_fee")
+      .eq("governorate_id", order.shipping_governorate)
+      .maybeSingle();
+    const safkaShippingFee = Number(
+      governorateRow?.safka_shipping_fee ?? order.shipping_fee ?? 85,
+    );
+    const chair = productById.get(CHAIR_PRODUCT_ID);
+    commissionTotal = chairOfferCommission(
+      Number(order.total),
+      onlyItem.quantity,
+      Number(chair?.cost_price ?? 225),
+      safkaShippingFee,
+    );
+  }
+
   const outcome = await sendSafkaOrder(
     {
       clientName: order.customer_name,
@@ -107,6 +139,7 @@ export async function POST(
       shippingGovernorate: order.shipping_governorate,
       total: Number(order.total),
       note: "",
+      commissionTotal,
       lines,
     },
     { mode: "admin" },

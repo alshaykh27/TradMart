@@ -53,6 +53,12 @@ export type SafkaOrderInput = {
   shippingGovernorate: string | null;
   /** المبلغ المحصّل من العميل (المنتجات + الشحن). */
   total: number;
+  /**
+   * Exact commission total override for bundle-offer orders, where
+   * commission = total - cost x qty - shipping (once) and per-unit
+   * commission x qty would overstate it. Null/omitted = sum per line.
+   */
+  commissionTotal?: number | null;
   note: string;
   lines: SafkaOrderLineInput[];
 };
@@ -112,7 +118,7 @@ export function buildSafkaOrderPayload(input: SafkaOrderInput): SafkaOrderPayloa
     client_phone2: "",
     client_address: input.address.trim(),
     shipping_governorate: input.shippingGovernorate ?? "",
-    commission: round2(commission),
+    commission: round2(input.commissionTotal ?? commission),
     total: round2(input.total),
     // Spread so the KEY IS ABSENT when there is no verified id. Safka's docs
     // mark `city` optional; a blank string or free text is not, so an unset

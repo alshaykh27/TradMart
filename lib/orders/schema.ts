@@ -67,6 +67,9 @@ export const orderRequestSchema = z.object({
     )
     .min(1, "Cart is empty")
     .max(MAX_ITEMS, "Too many products in cart"),
+  // Landing-page bundle offer marker. Carries NO price: the server
+  // validates it is exactly the chair product and prices the offer itself.
+  offer: z.literal("chair").optional(),
   // Honeypot: real users never see or fill this hidden field.
   website: z.string().max(200).optional().default(""),
 });
