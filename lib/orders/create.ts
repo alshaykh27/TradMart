@@ -56,7 +56,7 @@ export type CreateOrderInput = {
   items: OrderItemInput[];
   /**
    * /lp/chair bundle offer: exactly the chair product, priced server-side
-   * (1 = 549, 2 = 999, each extra +450, shipping included once). The
+   * (1 = 499, 2 = 899, 3 = 1,299, each extra +400, shipping included once). The
    * browser sends no price; anything else with this flag is rejected.
    */
   chairOffer?: boolean;

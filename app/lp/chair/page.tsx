@@ -5,9 +5,9 @@ import TrackViewContent from "@/components/marketing/TrackViewContent";
 import ChairOrderForm from "@/components/lp/ChairOrderForm";
 import StickyOrderCta from "@/components/lp/StickyOrderCta";
 import { createPublicClient } from "@/lib/supabase/public";
-import { shippingFoldApplied, storefrontPrice } from "@/lib/products/pricing";
+import { shippingFoldApplied } from "@/lib/products/pricing";
 import { withFoldFallback } from "@/lib/products/fold-columns";
-import { chairOfferSavings, chairOfferTotal } from "@/lib/orders/chair-offer";
+import { CHAIR_SINGLE_TOTAL, chairOfferSavings, chairOfferTotal } from "@/lib/orders/chair-offer";
 
 export const revalidate = 60;
 
@@ -51,9 +51,11 @@ export default async function ChairLandingPage() {
   );
   if (error || !product) notFound();
 
-  const basePrice = Number(product.price);
   const folded = shippingFoldApplied(product.shipping_included, product.shipping_fold);
-  const displayPrice = storefrontPrice(basePrice, product.shipping_included, product.shipping_fold);
+  // Landing-page offer price (499, shipping included) is set in
+  // lib/orders/chair-offer.ts and charged server-side; the catalog
+  // product price does not drive this page.
+  const displayPrice = CHAIR_SINGLE_TOTAL;
   const formattedPrice = fmt(displayPrice);
 
   const images = Array.isArray(product.images)
@@ -114,17 +116,8 @@ export default async function ChairLandingPage() {
         ))}
       </ul>
 
-      <section className="mt-8">
-        <h2 className="mb-3 text-xl font-extrabold text-navy">شوف الكرسي في الفيديو</h2>
-        <video
-          className="mx-auto aspect-[9/16] w-full max-w-sm rounded-3xl bg-black object-cover"
-          controls
-          playsInline
-          preload="none"
-          poster={images[0]}
-          src="/lp/chair/video"
-        />
-      </section>
+{/* Video removed 2026-12-23: the Gift v1 cut shows/says the old 549
+          price. Restore this section with the new 499/899 video. */}
 
       {images.slice(1, 4).map((src) => (
         <div key={src} className="relative mt-4 aspect-square w-full overflow-hidden rounded-3xl bg-white">
