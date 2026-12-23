@@ -11,11 +11,11 @@ import { buildSafkaOrderPayload } from "../lib/safka/order-payload.ts";
 
 describe("chair offer totals", () => {
   it("prices 1 / 2 / 3+ chairs with the bundle discount", () => {
-    assert.equal(chairOfferTotal(1), 549);
-    assert.equal(chairOfferTotal(2), 999);
-    assert.equal(chairOfferTotal(3), 1449);
-    assert.equal(chairOfferTotal(4), 1899);
-    assert.equal(chairOfferTotal(10), 4599);
+    assert.equal(chairOfferTotal(1), 499);
+    assert.equal(chairOfferTotal(2), 899);
+    assert.equal(chairOfferTotal(3), 1299);
+    assert.equal(chairOfferTotal(4), 1699);
+    assert.equal(chairOfferTotal(10), 4099);
   });
 
   it("savings vs buying one by one", () => {
@@ -33,21 +33,26 @@ describe("chair offer totals", () => {
 });
 
 describe("chair offer commission (total - cost x qty - shipping once)", () => {
-  it("Cairo 85 shipping: 1 chair = 239, 2 chairs = 464, 3 = 689", () => {
-    assert.equal(chairOfferCommission(549, 1, 225, 85), 239);
-    assert.equal(chairOfferCommission(999, 2, 225, 85), 464);
-    assert.equal(chairOfferCommission(1449, 3, 225, 85), 689);
+  it("Cairo 85 shipping: 1 chair = 189, 2 chairs = 364, 3 = 539", () => {
+    assert.equal(chairOfferCommission(499, 1, 225, 85), 189);
+    assert.equal(chairOfferCommission(899, 2, 225, 85), 364);
+    assert.equal(chairOfferCommission(1299, 3, 225, 85), 539);
   });
 
   it("far governorate 110 shipping comes out of commission, total fixed", () => {
-    assert.equal(chairOfferCommission(999, 2, 225, 110), 439);
-    assert.equal(chairOfferCommission(549, 1, 225, 110), 214);
+    assert.equal(chairOfferCommission(899, 2, 225, 110), 339);
+    assert.equal(chairOfferCommission(499, 1, 225, 110), 164);
   });
 
-  it("recognises stored offer orders by total + qty", () => {
-    assert.equal(isChairOfferOrder(999, 2), true);
+  it("recognises stored offer orders by total + qty, current and legacy price", () => {
+    assert.equal(isChairOfferOrder(899, 2), true);
+    assert.equal(isChairOfferOrder(499, 1), true);
+    assert.equal(isChairOfferOrder(1299, 3), true);
     assert.equal(isChairOfferOrder(1013, 2), false);
+    // Orders stored before the 2026-12-23 price change stay recognised.
+    assert.equal(isChairOfferOrder(999, 2), true);
     assert.equal(isChairOfferOrder(549, 1), true);
+    assert.equal(isChairOfferOrder(1449, 3), true);
   });
 });
 
@@ -59,15 +64,15 @@ describe("Safka payload with commission override", () => {
       address: "القاهرة",
       cityId: null,
       shippingGovernorate: "gov-id",
-      total: 999,
+      total: 899,
       note: "",
-      commissionTotal: 464,
+      commissionTotal: 364,
       lines: [
-        { safkaProductId: "safka-chair", safkaPropertyId: "prop", quantity: 2, commission: 239 },
+        { safkaProductId: "safka-chair", safkaPropertyId: "prop", quantity: 2, commission: 189 },
       ],
     });
-    assert.equal(payload.total, 999);
-    assert.equal(payload.commission, 464);
+    assert.equal(payload.total, 899);
+    assert.equal(payload.commission, 364);
     assert.deepEqual(payload.items, [{ product: "safka-chair", property: "prop", qty: "2" }]);
   });
 });
