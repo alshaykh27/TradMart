@@ -11,6 +11,7 @@ import { trackMarketingEvent } from "@/lib/marketing/browser";
 import { allLinesFolded, shippingFoldApplied, storefrontPrice } from "@/lib/products/pricing";
 import { withFoldFallback } from "@/lib/products/fold-columns";
 import type { Dictionary } from "@/i18n";
+import { safeCustomerError } from "@/lib/orders/customer-message";
 
 type GovernorateOption = {
   governorate_id: string;
@@ -297,7 +298,7 @@ export default function CartView({ dict }: { dict: Dictionary }) {
         };
 
         if (!response.ok || !result.ok || !result.id) {
-          setError(result.error ?? dict.checkout.genericError);
+          setError(safeCustomerError(result.error, dict.checkout.genericError));
           return;
         }
 
@@ -628,6 +629,7 @@ function CheckoutForm({
       <p className="mt-1 text-sm leading-6 text-slate-500">{dict.checkout.subtitle}</p>
 
       <form
+        noValidate
         className="mt-5 flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();

@@ -27,22 +27,22 @@ function cleanString(min: number, max: number, label: string) {
     .pipe(
       z
         .string()
-        .min(min, `${label} is required`)
-        .max(max, `${label} is too long`),
+        .min(min, `${label} مطلوب`)
+        .max(max, `${label} طويل زيادة، اختصره شوية`),
     );
 }
 
 export const orderRequestSchema = z.object({
-  customerName: cleanString(2, 200, "Customer name"),
+  customerName: cleanString(2, 200, "الاسم"),
   phone: z
     .string()
     .transform(cleanText)
     .pipe(
       z
         .string()
-        .regex(/^[+0-9][0-9()\s-]{5,20}$/, "A valid phone number is required"),
+        .regex(/^[+0-9][0-9()\s-]{5,20}$/, "اكتب رقم موبايل مصري صحيح"),
     ),
-  country: cleanString(1, 80, "Country"),
+  country: cleanString(1, 80, "الدولة"),
   /**
    * Safka price-list `cities[].id` (a short numeric string) chosen at checkout.
    * OPTIONAL: an unknown id, a city from another governorate, or no id at all
@@ -53,11 +53,11 @@ export const orderRequestSchema = z.object({
    * The old free-text `city` field was dropped deliberately: Safka casts `city`
    * to a Number, so text became NaN and the whole order 400'd.
    */
-  cityId: z.string().max(16, "City is too long").optional().default(""),
+  cityId: z.string().max(16, "المدينة طويلة زيادة").optional().default(""),
   // Safka price-list (pricing) document _id chosen at checkout. Validity is
   // checked against governorate_pricing server-side (create), not here.
-  shippingGovernorate: cleanString(2, 120, "Governorate"),
-  address: cleanString(3, 300, "Address"),
+  shippingGovernorate: cleanString(2, 120, "المحافظة"),
+  address: cleanString(3, 300, "العنوان"),
   items: z
     .array(
       z.object({
@@ -65,8 +65,8 @@ export const orderRequestSchema = z.object({
         qty: z.coerce.number().int().min(1).max(MAX_QTY),
       }),
     )
-    .min(1, "Cart is empty")
-    .max(MAX_ITEMS, "Too many products in cart"),
+    .min(1, "اختر منتج الأول علشان تكمل الطلب")
+    .max(MAX_ITEMS, "عدد المنتجات كبير زيادة"),
   // Landing-page bundle offer marker. Carries NO price: the server
   // validates it is exactly the chair product and prices the offer itself.
   offer: z.literal("chair").optional(),

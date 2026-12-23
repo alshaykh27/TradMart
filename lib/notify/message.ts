@@ -25,6 +25,13 @@ export type NewOrderAlert = {
   governorate: string | null;
   city: string;
   total: number;
+  /**
+   * Automatic Safka forwarding outcome, known before this alert is sent:
+   * "sent" reached Safka, "failed" needs manual sending from admin now,
+   * "not_sent" forwarding is off and the order waits in admin.
+   */
+  safka?: "sent" | "failed" | "not_sent";
+  safkaOrderId?: string | null;
 };
 
 /** Escapes a value for Telegram HTML parse mode. */
@@ -41,8 +48,15 @@ export function buildNewOrderTelegramMessage(alert: NewOrderAlert): string {
   const shortId = alert.orderId.slice(0, 8);
   const money = Number(alert.total).toFixed(2);
 
+  const safkaLine =
+    alert.safka === "sent"
+      ? `✅ اتبعت لصفقة تلقائيًا${alert.safkaOrderId ? ` — رقم صفقة: ${escapeHtml(alert.safkaOrderId)}` : ""}`
+      : alert.safka === "failed"
+        ? "⚠️ التحويل التلقائي لصفقة فشل — الأوردر عندنا، ابعته يدويًا من الأدمن دلوقتي"
+        : "🛒 طلب جديد — يجب إرساله إلى سافكا";
+
   return [
-    "🛒 طلب جديد — يجب إرساله إلى سافكا",
+    safkaLine,
     `رقم الطلب: #${escapeHtml(shortId)}`,
     `العميل: ${escapeHtml(alert.customerName)}`,
     `الهاتف: <code>${escapeHtml(alert.phone)}</code>`,

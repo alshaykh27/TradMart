@@ -95,10 +95,10 @@ function clean(text: string): string {
 function validateRequired(value: string, label: string, max = MAX_FIELD_LENGTH): string {
   const cleaned = clean(value);
   if (!cleaned) {
-    throw new OrderValidationError(`${label} is required`);
+    throw new OrderValidationError(`${label} مطلوب`);
   }
   if (cleaned.length > max) {
-    throw new OrderValidationError(`${label} is too long`);
+    throw new OrderValidationError(`${label} طويل زيادة، اختصره شوية`);
   }
   return cleaned;
 }
@@ -106,27 +106,27 @@ function validateRequired(value: string, label: string, max = MAX_FIELD_LENGTH):
 function validatePhone(phone: string): string {
   const cleaned = clean(phone);
   if (!/^[+0-9][0-9()\s-]{5,20}$/.test(cleaned)) {
-    throw new OrderValidationError("A valid phone number is required");
+    throw new OrderValidationError("اكتب رقم موبايل مصري صحيح");
   }
   return cleaned;
 }
 
 export async function createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
-  const customerName = validateRequired(input.customerName, "customer name");
+  const customerName = validateRequired(input.customerName, "الاسم");
   const phone = validatePhone(input.phone);
-  const country = validateRequired(input.country, "country", 80);
+  const country = validateRequired(input.country, "الدولة", 80);
   const shippingGovernorate = validateRequired(
     input.shippingGovernorate,
-    "governorate",
+    "المحافظة",
     120,
   );
-  const address = validateRequired(input.address, "address");
+  const address = validateRequired(input.address, "العنوان");
 
   if (!Array.isArray(input.items) || input.items.length === 0) {
-    throw new OrderValidationError("Cart is empty");
+    throw new OrderValidationError("اختر منتج الأول علشان تكمل الطلب");
   }
   if (input.items.length > MAX_ITEMS) {
-    throw new OrderValidationError("Too many products in cart");
+    throw new OrderValidationError("عدد المنتجات كبير زيادة");
   }
 
   const requested: { productId: string; qty: number }[] = input.items
@@ -137,10 +137,10 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     .filter((item) => item.productId.length > 0 && item.qty > 0);
 
   if (requested.length === 0) {
-    throw new OrderValidationError("Cart is empty");
+    throw new OrderValidationError("اختر منتج الأول علشان تكمل الطلب");
   }
   if (requested.some((item) => item.qty > MAX_QTY)) {
-    throw new OrderValidationError("Quantity is too high");
+    throw new OrderValidationError("الكمية كبيرة زيادة، قللها وحاول تاني");
   }
 
   // Deduplicate (last quantity wins, like the client cart does on add).
@@ -152,7 +152,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   const chairOfferQty = input.chairOffer ? unique.get(CHAIR_PRODUCT_ID) : undefined;
   if (input.chairOffer) {
     if (unique.size !== 1 || chairOfferQty === undefined || !isValidChairOfferQty(chairOfferQty)) {
-      throw new OrderValidationError("Invalid offer");
+      throw new OrderValidationError("العرض ده مش متاح دلوقتي، راجع طلبك وحاول تاني");
     }
   }
 
@@ -169,7 +169,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     .maybeSingle();
 
   if (governorateError || !governorateRow) {
-    throw new OrderValidationError("Unsupported governorate");
+    throw new OrderValidationError("اختر محافظة من القائمة علشان نوصلّك");
   }
   const governorateName = governorateRow.name_ar;
 
@@ -300,24 +300,11 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   const { error: itemsError } = await admin.from("order_items").insert(itemRows);
 
   if (itemsError) {
-    // The order is already persisted; items failed is an internal problem.
-    throw new Error("Could not save order items");
-  }
-
-  // New-order alert (Telegram) so the merchant knows to open /admin and send
-  // this order to Safka manually. Best-effort — never fails the checkout, and
-  // skipped (with a log) when Telegram is not configured.
-  try {
-    await sendNewOrderTelegramAlert({
-      orderId,
-      customerName,
-      phone,
-      governorate: governorateName,
-      city: city.name || "—",
-      total: totals.total,
-    });
-  } catch {
-    // Alerts are best-effort; the local order is already persisted.
+    // The order row is already persisted and the customer must not see an
+    // error or retry into a duplicate. Log loudly and continue: Safka lines
+    // are built from the priced rows below, and the Telegram alert still
+    // reaches the merchant with the admin link.
+    console.error("[orders] order_items insert failed for", orderId, itemsError.message);
   }
 
   // Best-effort forwarding to Safka. The checkout path (mode "checkout") is
@@ -336,6 +323,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     };
   });
 
+  let safkaAlert: "sent" | "failed" | "not_sent" = "not_sent";
+  let safkaOrderId: string | null = null;
   try {
     const outcome = await sendSafkaOrder(
       {
@@ -351,14 +340,42 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       },
       { mode: "checkout" },
     );
-    if (outcome.sent && outcome.safkaOrderId) {
-      await admin
-        .from("orders")
-        .update({ safka_order_id: outcome.safkaOrderId })
-        .eq("id", orderId);
+    if (outcome.sent) {
+      safkaAlert = "sent";
+      safkaOrderId = outcome.safkaOrderId;
+      if (outcome.safkaOrderId) {
+        await admin
+          .from("orders")
+          .update({ safka_order_id: outcome.safkaOrderId })
+          .eq("id", orderId);
+      }
+    } else if (!outcome.dryRun) {
+      // Forwarding was attempted and failed: the order stays with us and
+      // the merchant sends it manually from admin (guarded against resend
+      // once a Safka id exists). The customer sees success either way.
+      safkaAlert = "failed";
     }
   } catch {
-    // Safka is best-effort; the local order is already persisted.
+    safkaAlert = "failed";
+  }
+
+  // New-order alert (Telegram) AFTER the Safka attempt, so one message
+  // tells the merchant the order arrived AND whether it reached Safka or
+  // needs manual sending now. Best-effort — never fails the checkout, and
+  // skipped (with a log) when Telegram is not configured.
+  try {
+    await sendNewOrderTelegramAlert({
+      orderId,
+      customerName,
+      phone,
+      governorate: governorateName,
+      city: city.name || "—",
+      total: totals.total,
+      safka: safkaAlert,
+      safkaOrderId,
+    });
+  } catch {
+    // Alerts are best-effort; the local order is already persisted.
   }
 
   return {

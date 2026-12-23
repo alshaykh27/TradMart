@@ -47,10 +47,10 @@ export function buildOrderLines(
   for (const [productId, qty] of requested) {
     const product = byId.get(productId);
     if (!product || !product.is_published || product.status !== "active") {
-      throw new OrderValidationError("An item in the cart is no longer available");
+      throw new OrderValidationError("منتج في طلبك مش متاح دلوقتي، راجع طلبك وحاول تاني");
     }
     if ((product.stock ?? 0) <= 0) {
-      throw new OrderValidationError("One of the products is out of stock");
+      throw new OrderValidationError("منتج في طلبك خلص من المخزون، راجع طلبك وحاول تاني");
     }
 
     const price = Number(product.price);
