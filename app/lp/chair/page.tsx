@@ -132,6 +132,25 @@ export default async function ChairLandingPage() {
         </div>
       ))}
 
+      <section className="mt-8 rounded-3xl bg-white p-5">
+        <h2 className="mb-3 text-xl font-extrabold text-navy">الطلب بيتم إزاي؟</h2>
+        <ol className="space-y-2 text-sm font-bold leading-6 text-slate-600">
+          <li>1. املأ بياناتك تحت واختار العرض.</li>
+          <li>2. هنكلمك خلال 24–48 ساعة لتأكيد الطلب.</li>
+          <li>3. التوصيل خلال 2–5 أيام عمل، تعاين المنتج وتدفع عند الاستلام.</li>
+        </ol>
+      </section>
+
+      <section className="mt-4 rounded-3xl bg-white p-5">
+        <h2 className="mb-3 text-xl font-extrabold text-navy">أسئلة سريعة</h2>
+        <div className="space-y-3 text-sm leading-6 text-slate-600">
+          <p><strong className="text-navy">الشحن بكام؟</strong> الشحن مجاني، والسعر اللي شايفه هو اللي هتدفعه.</p>
+          <p><strong className="text-navy">أدفع إمتى؟</strong> عند الاستلام بس، وبعد ما تعاين المنتج.</p>
+          <p><strong className="text-navy">ينفع هدية لوالدي أو والدتي؟</strong> أيوه، عملي وخفيف وسهل يتنقل في البيت أو المسجد.</p>
+          <p><strong className="text-navy">أقدر أطلب أكتر من كرسي؟</strong> أيوه، اختار العرض في الفورم وبياناتك بتتدخل مرة واحدة.</p>
+        </div>
+      </section>
+
       <section id="order" className="mt-8 scroll-mt-4 rounded-3xl bg-white p-5 shadow-soft">
         <h2 className="mb-1 text-xl font-extrabold text-navy">اطلب دلوقتي</h2>
         <p className="mb-4 text-sm text-slate-500">
