@@ -1,6 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { roundMoney, lineTotal, computeOrderTotals } from "../lib/orders/pricing.ts";
+import {
+  roundMoney,
+  lineTotal,
+  computeOrderTotals,
+  computeFoldedOrderTotals,
+  foldedOrderCommission,
+} from "../lib/orders/pricing.ts";
 
 describe("roundMoney", () => {
   it("keeps clean decimals", () => {
@@ -45,5 +51,42 @@ describe("computeOrderTotals", () => {
     assert.equal(totals.subtotal, 0);
     assert.equal(totals.shippingFee, 0);
     assert.equal(totals.total, 0);
+  });
+});
+
+describe("computeFoldedOrderTotals (free-shipping carts)", () => {
+  it("chair advertised 499 stays 499 in a 110-shipping governorate", () => {
+    // Base 414 (cost 225 + commission 189) + fold 85 = 499 displayed.
+    assert.deepEqual(
+      computeFoldedOrderTotals([{ price: 414, fold: 85, qty: 1 }], 110),
+      { subtotal: 389, shippingFee: 110, total: 499 },
+    );
+  });
+
+  it("chair advertised 499 stays 499 in Cairo (85 shipping)", () => {
+    assert.deepEqual(
+      computeFoldedOrderTotals([{ price: 414, fold: 85, qty: 1 }], 85),
+      { subtotal: 414, shippingFee: 85, total: 499 },
+    );
+  });
+
+  it("sums displayed prices across lines and quantities", () => {
+    assert.deepEqual(
+      computeFoldedOrderTotals(
+        [
+          { price: 414, fold: 85, qty: 2 },
+          { price: 300, fold: 90, qty: 1 },
+        ],
+        95,
+      ),
+      { subtotal: 1293, shippingFee: 95, total: 1388 },
+    );
+  });
+});
+
+describe("foldedOrderCommission", () => {
+  it("far governorate difference comes out of commission, not the customer", () => {
+    assert.equal(foldedOrderCommission(499, 225, 110), 164);
+    assert.equal(foldedOrderCommission(499, 225, 85), 189);
   });
 });

@@ -3,7 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { TablesInsert } from "@/types/database";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getShippingSettings } from "@/lib/settings";
-import { computeOrderTotals, roundMoney } from "./pricing";
+import {
+  computeFoldedOrderTotals,
+  computeOrderTotals,
+  foldedOrderCommission,
+  roundMoney,
+} from "./pricing";
+import { allLinesFolded, shippingFoldApplied } from "@/lib/products/pricing";
 import { buildOrderLines, OrderValidationError } from "./lines";
 import {
   CHAIR_PRODUCT_ID,
@@ -201,7 +207,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   const { data: products, error } = await admin
     .from("products")
     .select(
-      "id, name, price, cost_price, stock, is_published, status, safka_product_id, commission, variants",
+      "id, name, price, cost_price, stock, is_published, status, safka_product_id, commission, variants, shipping_included, shipping_fold",
     )
     .in("id", ids);
 
@@ -217,6 +223,42 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   // total - cost x qty - Safka shipping (once).
   let totals = computeOrderTotals(subtotal, shippingFee);
   let commissionTotal: number | null = null;
+
+  // Free-shipping carts: when EVERY line has shipping folded into its
+  // displayed price, the customer was promised that fixed price ("السعر اللي
+  // شايفه هو اللي هتدفعه"). Charge exactly the displayed total even when
+  // this governorate's real Safka fee (85-110) exceeds the folded amount;
+  // the difference comes out of commission, never added to the customer.
+  // (Before this, base 414 + 110 shipping charged 524 for a chair
+  // advertised at 499 including shipping.)
+  const productByIdEarly = new Map((products ?? []).map((p) => [p.id, p]));
+  const foldedLines = rows.map((row) => {
+    const product = productByIdEarly.get(row.product_id);
+    return {
+      price: row.price,
+      fold: shippingFoldApplied(product?.shipping_included, product?.shipping_fold),
+      included: product?.shipping_included === true,
+      qty: row.quantity,
+      cost: Number(product?.cost_price ?? 0),
+    };
+  });
+  if (
+    !input.chairOffer &&
+    allLinesFolded(foldedLines.map((line) => line.included)) &&
+    foldedLines.every((line) => line.fold > 0)
+  ) {
+    totals = computeFoldedOrderTotals(foldedLines, shippingFee);
+    const costTotal = foldedLines.reduce(
+      (sum, line) => sum + line.cost * line.qty,
+      0,
+    );
+    commissionTotal = foldedOrderCommission(
+      totals.total,
+      costTotal,
+      safkaShippingFee,
+    );
+  }
+
   if (input.chairOffer && chairOfferQty !== undefined) {
     const offerTotal = chairOfferTotal(chairOfferQty);
     const offerSubtotal = roundMoney(offerTotal - shippingFee);
