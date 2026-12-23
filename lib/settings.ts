@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normaliseSocialLinks, type SocialLinks } from "@/lib/social/links";
 
@@ -46,19 +47,32 @@ export async function getShippingSettings(): Promise<OrderSettings> {
  * The values are public by nature (they become hrefs), so nothing here is
  * secret; the RLS-covered read still happens with the service-role client.
  */
-export async function getSocialSettings(): Promise<SocialLinks> {
-  try {
-    const admin = createAdminClient();
+/** Cache tag invalidated by PATCH /api/admin/settings after a save. */
+export const SOCIAL_SETTINGS_TAG = "social-settings";
 
-    const { data, error } = await admin
-      .from("settings")
-      .select("facebook_url, whatsapp_number")
-      .eq("id", SETTINGS_ID)
-      .maybeSingle();
+/**
+ * Cached for 60s so storefront pages can be ISR-cached instead of rendering
+ * dynamically on every request (the old `connection()` in Footer forced
+ * `private, no-store` on every route). An admin save invalidates the tag
+ * immediately; the 60s window is just the backstop.
+ */
+export const getSocialSettings: () => Promise<SocialLinks> = unstable_cache(
+  async (): Promise<SocialLinks> => {
+    try {
+      const admin = createAdminClient();
 
-    if (error) return { facebookUrl: null, whatsappNumber: null };
-    return normaliseSocialLinks(data);
-  } catch {
-    return { facebookUrl: null, whatsappNumber: null };
-  }
-}
+      const { data, error } = await admin
+        .from("settings")
+        .select("facebook_url, whatsapp_number")
+        .eq("id", SETTINGS_ID)
+        .maybeSingle();
+
+      if (error) return { facebookUrl: null, whatsappNumber: null };
+      return normaliseSocialLinks(data);
+    } catch {
+      return { facebookUrl: null, whatsappNumber: null };
+    }
+  },
+  [SOCIAL_SETTINGS_TAG],
+  { revalidate: 60, tags: [SOCIAL_SETTINGS_TAG] },
+);

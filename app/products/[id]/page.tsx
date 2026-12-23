@@ -1,6 +1,15 @@
 import type { Metadata } from "next";
 
 export const revalidate = 60;
+
+// Required for on-demand ISR on a dynamic route: without
+// generateStaticParams the route is dynamically rendered on every request
+// even with `revalidate` set (Next docs, generate-static-params). Returning
+// [] prerenders nothing at build time; each product page is generated on its
+// first visit and then served from cache for 60s.
+export function generateStaticParams(): Array<{ id: string }> {
+  return [];
+}
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";

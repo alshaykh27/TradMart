@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { isAdmin } from "@/lib/admin/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { SETTINGS_ID } from "@/lib/settings";
+import { SETTINGS_ID, SOCIAL_SETTINGS_TAG } from "@/lib/settings";
+import { PUBLIC_MARKETING_CONFIG_TAG } from "@/lib/marketing/settings";
 import type { TablesUpdate } from "@/types/database";
 import {
   isMissingFoldColumns,
@@ -254,6 +256,13 @@ export async function PATCH(request: Request) {
     .eq("id", SETTINGS_ID)
     .maybeSingle();
   const social = normaliseSocialLinks(socialRow.error ? null : socialRow.data);
+
+  // Storefront pages are ISR-cached and read pixel IDs / social links through
+  // 60s tagged caches. Expire both now so this save is visible on the next
+  // page view instead of up to a minute later. `{ expire: 0 }` = never serve
+  // the stale entry; the next request re-reads blocking.
+  revalidateTag(PUBLIC_MARKETING_CONFIG_TAG, { expire: 0 });
+  revalidateTag(SOCIAL_SETTINGS_TAG, { expire: 0 });
 
   return NextResponse.json({
     ok: true,

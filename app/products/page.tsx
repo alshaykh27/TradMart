@@ -3,7 +3,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ProductCard from "@/components/ProductCard";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { withFoldFallback } from "@/lib/products/fold-columns";
 import { defaultLocale, getDictionary } from "@/i18n";
 import { isValidSlug, escapeLikePattern } from "@/lib/products/category";
@@ -23,7 +23,7 @@ export default async function ProductsPage({
   searchParams,
 }: PageProps<"/products">) {
   const dict = getDictionary(defaultLocale);
-  const client = await createClient();
+  const client = createPublicClient();
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q.trim() : "";
   // The category filter is a slug from the URL. It is pattern-checked before it

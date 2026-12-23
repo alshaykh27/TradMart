@@ -151,8 +151,11 @@ describe("dedup key casing", () => {
   it("uses eventID on the Meta browser pixel and event_id in the Conversions API", () => {
     // Swapping these silently disables deduplication, which double-counts every
     // order instead of failing loudly.
+    // Meta's dedup key belongs in fbq's options argument ({ eventID }), NOT
+    // in the params object — params.eventID is ignored by Meta and silently
+    // disables deduplication. trackMarketingEvent passes it as options.
     const params = metaBrowserParams("Purchase", { eventId: "evt-1" });
-    assert.equal(params?.eventID, "evt-1");
+    assert.equal("eventID" in (params ?? {}), false);
     assert.equal("event_id" in (params ?? {}), false);
 
     const capi = buildMetaCapiPayload({
@@ -530,24 +533,32 @@ describe("the token fields resist browser autofill", () => {
 });
 
 describe("the pixel id is never frozen at build time", () => {
-  it("opts out of prerendering so an admin change applies immediately", async () => {
+  it("reads through a 60s tagged cache instead of forcing dynamic rendering", async () => {
     const component = await read("components/marketing/PixelScripts.tsx");
-    // This component lives in the root layout, so it also renders for routes
-    // that were otherwise static (/cart, /admin/login). Without connection()
-    // their HTML is baked at build and the pixel id would only change on
-    // redeploy, defeating the point of an admin-configurable setting.
-    assert.match(component, /import \{ connection \} from "next\/server"/);
-    assert.match(component, /await connection\(\)/);
-    // ...and it must come before the settings read.
-    const connectionAt = component.indexOf("await connection()");
-    const readAt = component.indexOf("await getPublicMarketingConfig()");
-    assert.ok(connectionAt > -1 && readAt > -1, "both calls must be present");
-    assert.ok(connectionAt < readAt, "connection() must precede the settings read");
+    // This component lives in the root layout. The old `await connection()`
+    // kept the pixel fresh but forced EVERY route to render per request
+    // (Cache-Control: private, no-store) — including the ad landing page.
+    // Freshness now comes from the tagged 60s cache in
+    // lib/marketing/settings, invalidated on admin save.
+    assert.equal(/^\s*await connection\(\)/m.test(component), false);
+    assert.equal(/from "next\/server"/.test(component), false);
+    assert.match(component, /await getPublicMarketingConfig\(\)/);
+
+    const settings = await read("lib/marketing/settings.ts");
+    assert.match(settings, /unstable_cache/);
+    assert.match(settings, /revalidate: 60/);
+    assert.match(settings, /tags: \[PUBLIC_MARKETING_CONFIG_TAG\]/);
+    // The cached query selects only the ID columns: a token must never enter
+    // the cache entry, let alone the page.
+    assert.match(settings, /\.select\("meta_pixel_id, tiktok_pixel_id"\)/);
+
+    const route = await read("app/api/admin/settings/route.ts");
+    assert.match(route, /revalidateTag\(PUBLIC_MARKETING_CONFIG_TAG/);
   });
 
   it("does not reach for the deprecated noStore opt-out", async () => {
     const component = await read("components/marketing/PixelScripts.tsx");
-    assert.equal(/unstable_noStore/.test(component), false, "connection() replaces it");
+    assert.equal(/unstable_noStore/.test(component), false);
   });
 });
 
