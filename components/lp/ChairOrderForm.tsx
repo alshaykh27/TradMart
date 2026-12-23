@@ -323,14 +323,16 @@ export default function ChairOrderForm({
         <input
           id="lp-address"
           className={inputCls("address")}
-          placeholder="الشارع والمنطقة وعلامة مميزة"
+          placeholder="مثال: شارع الجمهورية، بجوار مسجد النور"
           value={form.address}
           onChange={(e) => update("address", e.target.value)}
           autoComplete="street-address"
           aria-invalid={Boolean(fieldErrors.address)}
           aria-describedby={fieldErrors.address ? "lp-address-error" : undefined}
         />
-        {fieldError("address")}
+        {fieldError("address") ?? (
+          <p className="mt-1 text-xs text-slate-500">العنوان التفصيلي بيسرّع التوصيل</p>
+        )}
       </div>
       <input className="hidden" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} aria-hidden="true" />
       {error ? (
@@ -340,7 +342,7 @@ export default function ChairOrderForm({
       ) : null}
       <button type="submit" disabled={submitting} className="w-full rounded-2xl bg-brand py-4 text-lg font-extrabold text-white disabled:opacity-60">
         {submitting
-          ? "جاري تأكيد الطلب..."
+          ? "جاري إرسال الطلب…"
           : `تأكيد الطلب — ${fmt(offerTotal)} جنيه عند الاستلام`}
       </button>
       <p className="text-center text-sm font-bold text-slate-600">
