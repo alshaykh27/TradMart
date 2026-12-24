@@ -8,6 +8,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { shippingFoldApplied } from "@/lib/products/pricing";
 import { withFoldFallback } from "@/lib/products/fold-columns";
 import { CHAIR_SINGLE_TOTAL, chairOfferSavings, chairOfferTotal } from "@/lib/orders/chair-offer";
+import { CHAIR_USE_CARRY, CHAIR_USE_SITTING, CHAIR_USE_SUJUD } from "@/lib/lp/chair-use-images";
 
 export const revalidate = 60;
 
@@ -26,7 +27,7 @@ const FEATURES = [
   "خفيف وسهل تنقله لأي مكان",
 ];
 
-/** Latin digits, matching the price as written in the ad (549, not ٥٤٩). */
+/** Latin digits, matching the price as written in the ad. */
 function fmt(value: number): string {
   return value.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 });
 }
@@ -75,20 +76,27 @@ export default async function ChairLandingPage() {
         </div>
       ) : null}
 
-      <h1 className="mt-4 text-2xl font-extrabold text-navy">{product.name}</h1>
+      <h1 className="mt-4 text-2xl font-extrabold leading-9 text-navy">كرسي صلاة ثابت — تقعد وتسجد عليه كل يوم</h1>
       <p className="mt-2 text-base leading-7 text-slate-600">
         كرسي صلاة بمقعد مبطن وقاعدة معدنية ثابتة، عملي وخفيف وسهل تنقله لأي مكان في البيت أو المسجد.
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <p className="text-3xl font-extrabold text-brand">
-          {formattedPrice} <span className="text-sm font-medium text-slate-500">جنيه</span>
+          {formattedPrice} <span className="text-sm font-medium text-slate-500">جنيه شامل الشحن</span>
         </p>
+        <p className="text-base font-extrabold text-navy">قطعتان {fmt(chairOfferTotal(2))} جنيه</p>
         {folded > 0 ? (
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">شحن مجاني</span>
         ) : null}
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">الدفع عند الاستلام</span>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">معاينة قبل الدفع</span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs font-extrabold leading-5 text-emerald-800">
+        <span className="rounded-xl bg-emerald-50 px-2 py-2">معاينة قبل الدفع</span>
+        <span className="rounded-xl bg-emerald-50 px-2 py-2">دفع عند الاستلام</span>
+        <span className="rounded-xl bg-emerald-50 px-2 py-2">شحن مجاني</span>
       </div>
 
       <a
@@ -108,7 +116,48 @@ export default async function ChairLandingPage() {
         اطلب الآن — الدفع عند الاستلام
       </a>
 
-      <ul className="mt-6 space-y-2">
+      <section className="mt-6">
+        <h2 className="mb-3 text-xl font-extrabold text-navy">شوفه في الاستخدام</h2>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { src: CHAIR_USE_SITTING, label: "جلوس ثابت" },
+            { src: CHAIR_USE_SUJUD, label: "سجود" },
+            { src: CHAIR_USE_CARRY, label: "يُحمل بيد واحدة" },
+          ].map((shot) => (
+            <figure key={shot.label} className="overflow-hidden rounded-2xl bg-white">
+              <div className="relative aspect-[3/4] w-full">
+                <Image src={shot.src} alt={shot.label} fill loading="lazy" sizes="(max-width: 640px) 33vw, 190px" className="object-cover" />
+              </div>
+              <figcaption className="px-2 py-2 text-center text-xs font-extrabold text-navy">{shot.label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-3xl bg-white p-5">
+        <h2 className="mb-3 text-xl font-extrabold text-navy">اختار العرض</h2>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <a href="#order" className="rounded-2xl border-2 border-slate-100 px-2 py-3">
+            <span className="block text-xs font-bold text-slate-500">قطعة</span>
+            <span className="block text-lg font-extrabold text-navy">{fmt(chairOfferTotal(1))}</span>
+            <span className="block text-[11px] font-bold text-slate-500">شامل الشحن</span>
+          </a>
+          <a href="#order" className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-2 py-3">
+            <span className="block text-xs font-extrabold text-emerald-700">قطعتان · الأكثر طلبًا</span>
+            <span className="block text-lg font-extrabold text-navy">{fmt(chairOfferTotal(2))}</span>
+            <span className="block text-[11px] font-bold text-slate-500">وفّر {fmt(chairOfferSavings(2))}</span>
+          </a>
+          <a href="#order" className="rounded-2xl border-2 border-slate-100 px-2 py-3">
+            <span className="block text-xs font-bold text-slate-500">3 قطع</span>
+            <span className="block text-lg font-extrabold text-navy">{fmt(chairOfferTotal(3))}</span>
+            <span className="block text-[11px] font-bold text-slate-500">وفّر {fmt(chairOfferSavings(3))}</span>
+          </a>
+        </div>
+        <p className="mt-3 text-center text-xs font-bold leading-5 text-slate-500">بياناتك بتتدخل مرة واحدة مهما كان العرض، والشحن مجاني.</p>
+      </section>
+
+      <h2 className="mb-3 mt-6 text-xl font-extrabold text-navy">المواصفات</h2>
+      <ul className="space-y-2">
         {FEATURES.map((f) => (
           <li key={f} className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 font-bold text-navy">
             <span className="text-emerald-600">✓</span> {f}
@@ -116,8 +165,7 @@ export default async function ChairLandingPage() {
         ))}
       </ul>
 
-{/* Video removed 2026-12-23: the Gift v1 cut shows/says the old 549
-          price. Restore this section with the new 499/899 video. */}
+
 
       {images.slice(1, 4).map((src) => (
         <div key={src} className="relative mt-4 aspect-square w-full overflow-hidden rounded-3xl bg-white">
@@ -143,6 +191,8 @@ export default async function ChairLandingPage() {
           <p><strong className="text-navy">أقدر أطلب أكتر من كرسي؟</strong> أيوه، اختار العرض في الفورم وبياناتك بتتدخل مرة واحدة.</p>
           <p><strong className="text-navy">هتتابعوا معايا إزاي؟</strong> هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب. مفيش أي دفع مقدمًا.</p>
           <p><strong className="text-navy">ينفع يتوصل لوالدي مباشرة؟</strong> أيوه، اكتب عنوانه ورقمه في الفورم والدفع عند الاستلام بعد المعاينة.</p>
+          <p><strong className="text-navy">لازم أكتب كل تفاصيل العنوان؟</strong> لا، الأساسي بس: المحافظة والمركز أو المدينة والشارع أو وصف واضح للمكان. رقم العمارة وأقرب علامة والدور أو الشقة والرقم البديل اختياري.</p>
+          <p><strong className="text-navy">إيه اللي بيحصل عند الاستلام؟</strong> تعاين المنتج الأول، ولو تمام تدفع. لو مش زي الصورة ما تدفعش.</p>
         </div>
       </section>
 
