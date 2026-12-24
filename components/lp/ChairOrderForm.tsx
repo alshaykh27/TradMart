@@ -10,9 +10,17 @@ import {
   chairOfferTotal,
 } from "@/lib/orders/chair-offer";
 import { safeCustomerError } from "@/lib/orders/customer-message";
+import {
+  buildChairAddress,
+  missingChairAddressParts,
+  optionalChairAddressHints,
+  validateChairAddress,
+  CHAIR_ADDRESS_LABELS,
+  type ChairAddressField,
+} from "@/lib/lp/chair-address";
 
 type GovernorateOption = { governorate_id: string; name_ar: string };
-type FieldName = "name" | "phone" | "altPhone" | "governorate" | "address";
+type FieldName = "name" | "phone" | "altPhone" | "governorate" | ChairAddressField;
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 const EGYPT_PHONE = /^01[0125][0-9]{8}$/;
@@ -46,7 +54,7 @@ export default function ChairOrderForm({
 }) {
   const [governorates, setGovernorates] = useState<GovernorateOption[]>([]);
   const [govState, setGovState] = useState<"loading" | "ready" | "error">("loading");
-  const [form, setForm] = useState({ name: "", phone: "", altPhone: "", governorate: "", address: "", landmark: "", website: "" });
+  const [form, setForm] = useState({ name: "", phone: "", altPhone: "", governorate: "", area: "", street: "", building: "", landmark: "", floor: "", website: "" });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -97,9 +105,7 @@ export default function ChairOrderForm({
       errors.altPhone = "اكتب الرقم البديل صحيح من 11 رقم يبدأ بـ01، أو سيبه فاضي";
     }
     if (!form.governorate) errors.governorate = "اختر المحافظة علشان نوصلّك";
-    if (form.address.trim().length < 8) {
-      errors.address = "اكتب العنوان بالتفصيل: الشارع والمنطقة وعلامة مميزة";
-    }
+    Object.assign(errors, validateChairAddress(form));
     return { errors, phone };
   }
 
@@ -110,7 +116,7 @@ export default function ChairOrderForm({
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setError("راجع الخانات اللي تحتها كلام أحمر وكملها، وبعدين أكّد الطلب.");
-      const first = (["name", "phone", "altPhone", "governorate", "address"] as FieldName[]).find((f) => errors[f]);
+      const first = (["name", "phone", "altPhone", "governorate", "area", "street"] as FieldName[]).find((f) => errors[f]);
       if (first) {
         document.getElementById(`lp-${first}`)?.focus({ preventScroll: false });
       }
@@ -129,13 +135,11 @@ export default function ChairOrderForm({
           country: "EG",
           cityId: "",
           shippingGovernorate: form.governorate,
-          address: [
-            form.address.trim(),
-            form.landmark.trim() ? `أقرب علامة مميزة: ${form.landmark.trim()}` : "",
-            form.altPhone.trim() ? `رقم بديل للمتابعة: ${normalizePhone(form.altPhone)}` : "",
-          ]
-            .filter(Boolean)
-            .join(" — "),
+          address: buildChairAddress(
+            form,
+            form.altPhone.trim() ? normalizePhone(form.altPhone) : undefined,
+            phone,
+          ),
           website: form.website,
           offer: "chair",
           items: [{ productId, qty }],
@@ -353,31 +357,91 @@ export default function ChairOrderForm({
         )}
       </div>
       <div>
-        <label className={labelCls} htmlFor="lp-address">العنوان بالتفصيل</label>
-        <input
-          id="lp-address"
-          className={inputCls("address")}
-          placeholder="مثال: شارع الجمهورية، عمارة 5، بجوار مسجد النور"
-          value={form.address}
-          onChange={(e) => update("address", e.target.value)}
-          autoComplete="street-address"
-          aria-invalid={Boolean(fieldErrors.address)}
-          aria-describedby={fieldErrors.address ? "lp-address-error" : undefined}
-        />
-        {fieldError("address") ?? (
-          <p className="mt-1 text-xs font-bold text-slate-600">اكتب الشارع والمنطقة ورقم العمارة أو البيت بالتفصيل عشان التوصيل ما يتأخرش.</p>
-        )}
+        <label className={labelCls} htmlFor="lp-area">المركز / المدينة</label>
+          <input
+            id="lp-area"
+            className={inputCls("area")}
+            placeholder="مثال: مدينة نصر أو مركز ..."
+            value={form.area}
+            onChange={(e) => update("area", e.target.value)}
+            autoComplete="address-level2"
+            aria-invalid={Boolean(fieldErrors.area)}
+            aria-describedby={fieldErrors.area ? "lp-area-error" : undefined}
+          />
+        {fieldError("area")}
       </div>
-      <div>
-        <label className={labelCls} htmlFor="lp-landmark">أقرب علامة مميزة (اختياري)</label>
-        <input
-          id="lp-landmark"
-          className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none focus:border-brand"
-          placeholder="مثال: جنب صيدلية أو مدرسة أو مسجد معروف"
-          value={form.landmark}
-          onChange={(e) => update("landmark", e.target.value)}
-        />
-        <p className="mt-1 text-xs text-slate-500">العلامة المميزة بتساعد مندوب الشحن يوصل لعنوانك بسرعة.</p>
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+        <p className="text-sm font-extrabold text-navy">عنوانك بالتفصيل — خطوات بسيطة عشان التوصيل يوصل بسرعة</p>
+        <p className="mt-1 text-xs leading-5 text-slate-600">
+          مثال لعنوان مكتمل: مدينة نصر — شارع مصطفى النحاس — عمارة 12 — بجوار مسجد النور.
+        </p>
+        <div className="mt-3 space-y-3">
+          <div>
+            <label className={labelCls} htmlFor="lp-street">الشارع أو وصف واضح للمكان</label>
+            <input
+              id="lp-street"
+              className={inputCls("street")}
+              placeholder="مثال: شارع مصطفى النحاس"
+              value={form.street}
+              onChange={(e) => update("street", e.target.value)}
+              autoComplete="street-address"
+              aria-invalid={Boolean(fieldErrors.street)}
+              aria-describedby={fieldErrors.street ? "lp-street-error" : undefined}
+            />
+            {fieldError("street")}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className={labelCls} htmlFor="lp-building">رقم العمارة أو المنزل (اختياري)</label>
+              <input
+                id="lp-building"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none focus:border-brand"
+                placeholder="مثال: 12"
+                value={form.building}
+                onChange={(e) => update("building", e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="lp-floor">الدور / الشقة (اختياري)</label>
+              <input
+                id="lp-floor"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none focus:border-brand"
+                placeholder="مثال: الدور الثالث، شقة 5"
+                value={form.floor}
+                onChange={(e) => update("floor", e.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="lp-landmark">أقرب علامة مميزة (اختياري)</label>
+            <input
+              id="lp-landmark"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none focus:border-brand"
+              placeholder="مثال: بجوار مسجد النور أو جنب صيدلية معروفة"
+              value={form.landmark}
+              onChange={(e) => update("landmark", e.target.value)}
+            />
+            <p className="mt-1 text-xs text-slate-500">لو كتبتها، مندوب الشحن هيوصل لعنوانك أسرع.</p>
+          </div>
+        </div>
+        {(() => {
+          const missing = missingChairAddressParts(form);
+          const hints = optionalChairAddressHints(form);
+          if (missing.length > 0) {
+            return (
+              <p className="mt-3 text-sm font-bold text-slate-600">
+                لسه ناقص: {missing.map((f) => CHAIR_ADDRESS_LABELS[f]).join("، ")}
+              </p>
+            );
+          }
+          return hints.length === 0 ? (
+            <p className="mt-3 text-sm font-extrabold text-emerald-700">✓ عنوانك مكتمل، كده التوصيل هيكون أسهل.</p>
+          ) : (
+            <p className="mt-3 text-sm font-bold text-slate-600">
+              عنوانك جاهز للإرسال. ولو حابب التوصيل يكون أسرع، ممكن تضيف: {hints.join("، ")} (اختياري).
+            </p>
+          );
+        })()}
       </div>
       <input className="hidden" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} aria-hidden="true" />
       {error ? (
