@@ -4,6 +4,7 @@ import "./globals.css";
 import { defaultLocale, direction } from "@/i18n/config";
 import Providers from "@/components/Providers";
 import PixelScripts from "@/components/marketing/PixelScripts";
+import AttributionCapture from "@/components/AttributionCapture";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         className="flex min-h-full flex-col bg-cream text-navy"
         suppressHydrationWarning
       >
+        <AttributionCapture />
         <Providers>{children}</Providers>
 
         {/*

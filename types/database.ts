@@ -206,6 +206,7 @@ export type Database = {
           status: string;
           created_at: string;
           updated_at: string;
+          attribution: Json | null;
         };
         Insert: {
           id?: string;
@@ -224,6 +225,7 @@ export type Database = {
           status?: string;
           created_at?: string;
           updated_at?: string;
+          attribution?: Json | null;
         };
         Update: {
           id?: string;
@@ -242,6 +244,7 @@ export type Database = {
           status?: string;
           created_at?: string;
           updated_at?: string;
+          attribution?: Json | null;
         };
         Relationships: [];
       };

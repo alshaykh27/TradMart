@@ -5,6 +5,7 @@ import { checkRateLimit, getClientIp } from "@/lib/orders/rate-limit";
 import { buildMetaUserData } from "@/lib/marketing/payloads";
 import { sendServerMarketingEvent } from "@/lib/marketing/server-events";
 import { logOrdersPost } from "@/lib/orders/post-log";
+import { sanitizeAttribution } from "@/lib/orders/attribution";
 import {
   ORDER_RATE_LIMIT_MESSAGE,
   ORDER_RETRY_MESSAGE,
@@ -93,6 +94,10 @@ export async function POST(request: Request) {
       address: parsed.data.address,
       items: parsed.data.items,
       chairOffer: parsed.data.offer === "chair",
+      attribution:
+        parsed.data.attribution ??
+        sanitizeAttribution({ referrer: request.headers.get("referer") ?? undefined }) ??
+        undefined,
     });
 
     // Best-effort, and deliberately NOT awaited: the customer's order is

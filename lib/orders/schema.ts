@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sanitizeAttribution } from "./attribution.ts";
 
 /**
  * Request validation for POST /api/orders.
@@ -70,6 +71,12 @@ export const orderRequestSchema = z.object({
   // Landing-page bundle offer marker. Carries NO price: the server
   // validates it is exactly the chair product and prices the offer itself.
   offer: z.literal("chair").optional(),
+  // Internal source attribution (UTM/fbclid from the ad link). Optional and
+  // sanitised; a malformed value is dropped, never a checkout error.
+  attribution: z
+    .unknown()
+    .optional()
+    .transform((value) => sanitizeAttribution(value) ?? undefined),
   // Honeypot: real users never see or fill this hidden field.
   website: z.string().max(200).optional().default(""),
 });

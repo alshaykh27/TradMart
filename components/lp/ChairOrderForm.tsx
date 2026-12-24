@@ -10,6 +10,7 @@ import {
   chairOfferTotal,
 } from "@/lib/orders/chair-offer";
 import { safeCustomerError } from "@/lib/orders/customer-message";
+import { readStoredAttribution } from "@/lib/orders/attribution";
 import {
   buildChairAddress,
   missingChairAddressParts,
@@ -142,6 +143,7 @@ export default function ChairOrderForm({
           ),
           website: form.website,
           offer: "chair",
+          attribution: readStoredAttribution(),
           items: [{ productId, qty }],
         }),
       });

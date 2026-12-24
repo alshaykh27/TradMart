@@ -12,6 +12,7 @@ import { allLinesFolded, shippingFoldApplied, storefrontPrice } from "@/lib/prod
 import { withFoldFallback } from "@/lib/products/fold-columns";
 import type { Dictionary } from "@/i18n";
 import { safeCustomerError } from "@/lib/orders/customer-message";
+import { readStoredAttribution } from "@/lib/orders/attribution";
 
 type GovernorateOption = {
   governorate_id: string;
@@ -280,6 +281,7 @@ export default function CartView({ dict }: { dict: Dictionary }) {
         cityId: form.cityId.trim(),
         address: form.address.trim(),
         website: form.website.trim(),
+        attribution: readStoredAttribution(),
         items: items.map((item) => ({ productId: item.productId, qty: item.qty })),
       };
 

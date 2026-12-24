@@ -22,6 +22,7 @@ import { resolveOrderCity } from "@/lib/safka/cities";
 import { sendSafkaOrder } from "@/lib/safka/orders";
 import { sendNewOrderTelegramAlert } from "@/lib/notify/telegram";
 import type { SafkaOrderLineInput } from "@/lib/safka/order-payload";
+import { attributionLabel, type OrderAttribution } from "./attribution";
 
 export { OrderValidationError } from "./lines";
 
@@ -66,6 +67,8 @@ export type CreateOrderInput = {
    * browser sends no price; anything else with this flag is rejected.
    */
   chairOffer?: boolean;
+  /** Internal ad-source attribution (UTM/fbclid); never shown to customer. */
+  attribution?: OrderAttribution;
 };
 
 export type CreateOrderResult = {
@@ -282,13 +285,25 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     shipping_fee: totals.shippingFee,
     total: totals.total,
     status: "pending",
+    attribution: input.attribution ?? null,
   };
 
-  const { data: created, error: orderError } = await admin
+  let { data: created, error: orderError } = await admin
     .from("orders")
     .insert(orderRow)
     .select("id")
     .single();
+
+  if ((orderError || !created?.id) && orderRow.attribution) {
+    // Attribution must never cost an order (e.g. column not migrated yet in
+    // some environment): the failed insert wrote no row, so retry without it.
+    console.error("[orders] insert with attribution failed, retrying without:", orderError?.message);
+    ({ data: created, error: orderError } = await admin
+      .from("orders")
+      .insert({ ...orderRow, attribution: null })
+      .select("id")
+      .single());
+  }
 
   if (orderError || !created?.id) {
     throw new Error("Could not create order");
@@ -373,6 +388,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       total: totals.total,
       safka: safkaAlert,
       safkaOrderId,
+      source: attributionLabel(input.attribution),
     });
   } catch {
     // Alerts are best-effort; the local order is already persisted.
