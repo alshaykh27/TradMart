@@ -11,6 +11,7 @@ import OrderStatusControl from "@/components/admin/OrderStatusControl";
 import SendToSafka from "@/components/admin/SendToSafka";
 import CancelOrderButton from "@/components/admin/CancelOrderButton";
 import DeleteOrderButton from "@/components/admin/DeleteOrderButton";
+import { sanitizeAttribution } from "@/lib/orders/attribution";
 
 export const metadata: Metadata = {
   title: "تفاصيل الطلب",
@@ -31,7 +32,7 @@ export default async function AdminOrderDetailPage({
   const { data: order, error } = await admin
     .from("orders")
     .select(
-      "id, customer_name, phone, country, city, governorate, shipping_governorate, address, subtotal, shipping_fee, total, status, safka_order_id, created_at, updated_at",
+      "id, customer_name, phone, country, city, governorate, shipping_governorate, address, subtotal, shipping_fee, total, status, safka_order_id, created_at, updated_at, attribution",
     )
     .eq("id", id)
     .maybeSingle();
@@ -62,6 +63,7 @@ export default async function AdminOrderDetailPage({
     "bg-slate-100 text-slate-700";
 
   const canSendSafka = process.env.SAFKA_ORDERS_ENABLED === "true";
+  const attribution = sanitizeAttribution(order.attribution);
 
   const formatDateTime = (iso: string) =>
     new Date(iso).toLocaleString("ar-EG", {
@@ -151,6 +153,39 @@ export default async function AdminOrderDetailPage({
           </dl>
         </section>
       </div>
+
+      <section className="rounded-3xl bg-white p-5 shadow-soft">
+        <h2 className="mb-3 font-bold text-navy">مصدر الطلب</h2>
+        {attribution ? (
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+            {(
+              [
+                ["الإعلان (utm_content)", attribution.utmContent],
+                ["الحملة (utm_campaign)", attribution.utmCampaign],
+                ["المصدر (utm_source)", attribution.utmSource],
+                ["الوسيط (utm_medium)", attribution.utmMedium],
+                ["الكلمة (utm_term)", attribution.utmTerm],
+                ["صفحة الدخول", attribution.landingPath],
+                ["المُحيل", attribution.referrer],
+                ["fbclid", attribution.fbclid],
+              ] as [string, string | undefined][]
+            )
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-xs text-navy-soft">{label}</dt>
+                  <dd dir="ltr" className="break-all text-start font-mono text-xs">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+          </dl>
+        ) : (
+          <p className="text-sm text-navy-soft">
+            غير مسجل (طلب قبل تفعيل تتبع المصدر، أو دخول مباشر بدون رابط إعلان).
+          </p>
+        )}
+      </section>
 
       <section className="rounded-3xl bg-white p-5 shadow-soft">
         <h2 className="mb-3 font-bold text-navy">المنتجات ({items?.length ?? 0})</h2>

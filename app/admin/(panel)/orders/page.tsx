@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { unsentThresholdIso } from "@/lib/admin/unsent";
+import { attributionLabel } from "@/lib/orders/attribution";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
@@ -50,7 +51,7 @@ export default async function AdminOrdersPage({
   let query = admin
     .from("orders")
     .select(
-      "id, customer_name, phone, governorate, city, total, shipping_fee, status, created_at",
+      "id, customer_name, phone, governorate, city, total, shipping_fee, status, created_at, attribution",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -223,6 +224,11 @@ export default async function AdminOrdersPage({
 
                   <p className="mt-3 text-xs text-navy-soft">
                     {formatDate(order.created_at)}
+                    {attributionLabel(order.attribution) ? (
+                      <span dir="ltr" className="ms-2 font-mono">
+                        {attributionLabel(order.attribution)}
+                      </span>
+                    ) : null}
                   </p>
                 </Link>
               </li>

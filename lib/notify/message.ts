@@ -32,6 +32,8 @@ export type NewOrderAlert = {
    */
   safka?: "sent" | "failed" | "not_sent";
   safkaOrderId?: string | null;
+  /** Ad-source label (utm_content/campaign) when known; internal only. */
+  source?: string | null;
 };
 
 /** Escapes a value for Telegram HTML parse mode. */
@@ -63,6 +65,7 @@ export function buildNewOrderTelegramMessage(alert: NewOrderAlert): string {
     `المحافظة: ${escapeHtml(alert.governorate ?? "—")}`,
     `المدينة: ${escapeHtml(alert.city)}`,
     `الإجمالي: ${money} ج.م`,
+    ...(alert.source ? [`المصدر: ${escapeHtml(alert.source)}`] : []),
     `افتح الطلب: <a href="${adminUrl}">إدارة الطلب</a>`,
   ].join("\n");
 }
