@@ -129,7 +129,7 @@ export default async function ChairLandingPage() {
         <h2 className="mb-3 text-xl font-extrabold text-navy">الطلب بيتم إزاي؟</h2>
         <ol className="space-y-2 text-sm font-bold leading-6 text-slate-600">
           <li>1. املأ بياناتك تحت واختار العرض.</li>
-          <li>2. هنكلمك خلال 24–48 ساعة لتأكيد الطلب.</li>
+          <li>2. هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب.</li>
           <li>3. التوصيل خلال 2–5 أيام عمل، تعاين المنتج وتدفع عند الاستلام.</li>
         </ol>
       </section>
@@ -141,7 +141,7 @@ export default async function ChairLandingPage() {
           <p><strong className="text-navy">أدفع إمتى؟</strong> عند الاستلام بس، وبعد ما تعاين المنتج.</p>
           <p><strong className="text-navy">ينفع هدية لوالدي أو والدتي؟</strong> أيوه، عملي وخفيف وسهل يتنقل في البيت أو المسجد.</p>
           <p><strong className="text-navy">أقدر أطلب أكتر من كرسي؟</strong> أيوه، اختار العرض في الفورم وبياناتك بتتدخل مرة واحدة.</p>
-          <p><strong className="text-navy">هتكلموني من رقم غريب؟</strong> هنكلمك خلال 24–48 ساعة لتأكيد الطلب قبل الشحن، ومفيش أي دفع مقدمًا.</p>
+          <p><strong className="text-navy">هتتابعوا معايا إزاي؟</strong> هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب. مفيش أي دفع مقدمًا.</p>
           <p><strong className="text-navy">ينفع يتوصل لوالدي مباشرة؟</strong> أيوه، اكتب عنوانه ورقمه في الفورم والدفع عند الاستلام بعد المعاينة.</p>
         </div>
       </section>
@@ -149,7 +149,9 @@ export default async function ChairLandingPage() {
       <section id="order" className="mt-8 scroll-mt-4 rounded-3xl bg-white p-5 shadow-soft">
         <h2 className="mb-1 text-xl font-extrabold text-navy">اطلب دلوقتي</h2>
         <p className="mb-4 text-sm text-slate-500">
-          {formattedPrice} جنيه{folded > 0 ? " شامل الشحن" : ""} — معاينة قبل الدفع، والدفع عند الاستلام. تأكيد الطلب خلال 24–48 ساعة، والتوصيل خلال 2–5 أيام عمل.
+          {formattedPrice} جنيه{folded > 0 ? " شامل الشحن" : ""} — معاينة قبل الدفع، والدفع عند الاستلام.
+          بعد الطلب هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب.
+          اكتب رقم واتساب أو تليفون صحيح، وعنوانك بالتفصيل مع أقرب علامة مميزة.
         </p>
         <p className="mb-4 rounded-2xl border-2 border-emerald-100 bg-emerald-50 px-4 py-3 text-center text-sm font-extrabold leading-6 text-emerald-800">
           قطعتين {fmt(chairOfferTotal(2))} بدل {fmt(displayPrice * 2)} — واحدة لوالدك وواحدة لوالدتك، والشحن مجاني

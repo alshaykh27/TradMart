@@ -12,7 +12,7 @@ import {
 import { safeCustomerError } from "@/lib/orders/customer-message";
 
 type GovernorateOption = { governorate_id: string; name_ar: string };
-type FieldName = "name" | "phone" | "governorate" | "address";
+type FieldName = "name" | "phone" | "altPhone" | "governorate" | "address";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 const EGYPT_PHONE = /^01[0125][0-9]{8}$/;
@@ -46,7 +46,7 @@ export default function ChairOrderForm({
 }) {
   const [governorates, setGovernorates] = useState<GovernorateOption[]>([]);
   const [govState, setGovState] = useState<"loading" | "ready" | "error">("loading");
-  const [form, setForm] = useState({ name: "", phone: "", governorate: "", address: "", website: "" });
+  const [form, setForm] = useState({ name: "", phone: "", altPhone: "", governorate: "", address: "", landmark: "", website: "" });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -93,6 +93,9 @@ export default function ChairOrderForm({
     if (!EGYPT_PHONE.test(phone)) {
       errors.phone = "اكتب رقم موبايل مصري صحيح من 11 رقم يبدأ بـ01 (مثال: 01xxxxxxxxx)";
     }
+    if (form.altPhone.trim() && !EGYPT_PHONE.test(normalizePhone(form.altPhone))) {
+      errors.altPhone = "اكتب الرقم البديل صحيح من 11 رقم يبدأ بـ01، أو سيبه فاضي";
+    }
     if (!form.governorate) errors.governorate = "اختر المحافظة علشان نوصلّك";
     if (form.address.trim().length < 8) {
       errors.address = "اكتب العنوان بالتفصيل: الشارع والمنطقة وعلامة مميزة";
@@ -107,7 +110,7 @@ export default function ChairOrderForm({
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setError("راجع الخانات اللي تحتها كلام أحمر وكملها، وبعدين أكّد الطلب.");
-      const first = (["name", "phone", "governorate", "address"] as FieldName[]).find((f) => errors[f]);
+      const first = (["name", "phone", "altPhone", "governorate", "address"] as FieldName[]).find((f) => errors[f]);
       if (first) {
         document.getElementById(`lp-${first}`)?.focus({ preventScroll: false });
       }
@@ -126,7 +129,13 @@ export default function ChairOrderForm({
           country: "EG",
           cityId: "",
           shippingGovernorate: form.governorate,
-          address: form.address.trim(),
+          address: [
+            form.address.trim(),
+            form.landmark.trim() ? `أقرب علامة مميزة: ${form.landmark.trim()}` : "",
+            form.altPhone.trim() ? `رقم بديل للمتابعة: ${normalizePhone(form.altPhone)}` : "",
+          ]
+            .filter(Boolean)
+            .join(" — "),
           website: form.website,
           offer: "chair",
           items: [{ productId, qty }],
@@ -156,7 +165,8 @@ export default function ChairOrderForm({
       <div className="rounded-3xl bg-emerald-50 p-6 text-center">
         <p className="text-xl font-extrabold text-emerald-800">تم استلام طلبك بنجاح</p>
         <p className="mt-2 text-sm leading-6 text-emerald-700">
-          هنكلمك للتأكيد خلال 24–48 ساعة، والتوصيل خلال 2–5 أيام عمل. الدفع عند الاستلام.
+          هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب.
+          التوصيل خلال 2–5 أيام عمل بعد التأكيد، والدفع عند الاستلام.
         </p>
       </div>
     );
@@ -257,6 +267,10 @@ export default function ChairOrderForm({
           طلب واحد وبيانات مرة واحدة مهما زودت الكمية.
         </p>
       </div>
+      <p className="rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-3 text-sm font-extrabold leading-6 text-amber-900">
+        بعد ما تطلب، هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب.
+        اكتب رقم واتساب أو تليفون صحيح عشان نقدر نوصلّك بسهولة.
+      </p>
       <div>
         <label className={labelCls} htmlFor="lp-name">الاسم بالكامل</label>
         <input
@@ -272,7 +286,7 @@ export default function ChairOrderForm({
         {fieldError("name")}
       </div>
       <div>
-        <label className={labelCls} htmlFor="lp-phone">رقم التليفون</label>
+        <label className={labelCls} htmlFor="lp-phone">رقم واتساب أو تليفون</label>
         <input
           id="lp-phone"
           className={inputCls("phone")}
@@ -287,7 +301,26 @@ export default function ChairOrderForm({
           aria-describedby={fieldErrors.phone ? "lp-phone-error" : undefined}
         />
         {fieldError("phone") ?? (
-          <p className="mt-1 text-xs text-slate-500">هنكلمك على الرقم ده لتأكيد الطلب.</p>
+          <p className="mt-1 text-xs font-bold text-slate-600">هنتابع معاك على الرقم ده عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب.</p>
+        )}
+      </div>
+      <div>
+        <label className={labelCls} htmlFor="lp-altPhone">رقم بديل (اختياري)</label>
+        <input
+          id="lp-altPhone"
+          className={inputCls("altPhone")}
+          placeholder="01xxxxxxxxx"
+          value={form.altPhone}
+          onChange={(e) => update("altPhone", e.target.value)}
+          inputMode="tel"
+          autoComplete="tel"
+          dir="ltr"
+          style={{ textAlign: "right" }}
+          aria-invalid={Boolean(fieldErrors.altPhone)}
+          aria-describedby={fieldErrors.altPhone ? "lp-altPhone-error" : undefined}
+        />
+        {fieldError("altPhone") ?? (
+          <p className="mt-1 text-xs text-slate-500">لو رقمك الأساسي مش متاح دايمًا، اكتب رقم تاني نقدر نوصلك عليه للتأكيد.</p>
         )}
       </div>
       <div>
@@ -324,7 +357,7 @@ export default function ChairOrderForm({
         <input
           id="lp-address"
           className={inputCls("address")}
-          placeholder="مثال: شارع الجمهورية، بجوار مسجد النور"
+          placeholder="مثال: شارع الجمهورية، عمارة 5، بجوار مسجد النور"
           value={form.address}
           onChange={(e) => update("address", e.target.value)}
           autoComplete="street-address"
@@ -332,8 +365,19 @@ export default function ChairOrderForm({
           aria-describedby={fieldErrors.address ? "lp-address-error" : undefined}
         />
         {fieldError("address") ?? (
-          <p className="mt-1 text-xs text-slate-500">العنوان التفصيلي بيسرّع التوصيل</p>
+          <p className="mt-1 text-xs font-bold text-slate-600">اكتب الشارع والمنطقة ورقم العمارة أو البيت بالتفصيل عشان التوصيل ما يتأخرش.</p>
         )}
+      </div>
+      <div>
+        <label className={labelCls} htmlFor="lp-landmark">أقرب علامة مميزة (اختياري)</label>
+        <input
+          id="lp-landmark"
+          className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none focus:border-brand"
+          placeholder="مثال: جنب صيدلية أو مدرسة أو مسجد معروف"
+          value={form.landmark}
+          onChange={(e) => update("landmark", e.target.value)}
+        />
+        <p className="mt-1 text-xs text-slate-500">العلامة المميزة بتساعد مندوب الشحن يوصل لعنوانك بسرعة.</p>
       </div>
       <input className="hidden" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} aria-hidden="true" />
       {error ? (
