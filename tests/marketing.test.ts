@@ -18,6 +18,7 @@ import {
   tiktokEventName,
   type MarketingSettings,
 } from "../lib/marketing/config.ts";
+import { classifyMetaCapiProbe } from "../lib/marketing/token-validation.ts";
 import {
   buildMetaCapiPayload,
   buildMetaUserData,
@@ -643,5 +644,51 @@ describe("Meta test_event_code", () => {
       normaliseMarketingSettings({ meta_test_event_code: "bogus" }).metaTestEventCode,
       null,
     );
+  });
+});
+
+describe("CAPI token validation probe", () => {
+  const err = (code: number, message: string, subcode?: number) =>
+    JSON.stringify({ error: { code, message, ...(subcode ? { error_subcode: subcode } : {}) } });
+
+  it("accepts a genuine Events Manager token (code 100: empty data)", () => {
+    // System-user CAPI tokens cannot read pixel metadata, so validation must
+    // probe the events endpoint; Meta then only complains data is empty.
+    const check = classifyMetaCapiProbe(400, err(100, "(#100) param data must be non-empty"));
+    assert.equal(check.ok, true);
+    assert.equal(check.definite, true);
+  });
+
+  it("rejects a truncated/invalid token (code 190) definitely", () => {
+    const check = classifyMetaCapiProbe(400, err(190, "Malformed access token"));
+    assert.equal(check.ok, false);
+    assert.equal(check.definite, true);
+  });
+
+  it("rejects a token without permission for this dataset", () => {
+    for (const body of [
+      err(10, "Permission denied"),
+      err(200, "Permissions error"),
+      err(100, "You do not have permission to send events for this pixel", 1353000),
+    ]) {
+      const check = classifyMetaCapiProbe(400, body);
+      assert.equal(check.ok, false, body);
+      assert.equal(check.definite, true, body);
+    }
+  });
+
+  it("treats unknown replies as inconclusive, never blocking the save", () => {
+    for (const [status, body] of [[500, "oops"], [400, err(1, "Unknown")], [429, err(4, "Rate limit")]] as const) {
+      const check = classifyMetaCapiProbe(status, body);
+      assert.equal(check.ok, false);
+      assert.equal(check.definite, false);
+    }
+  });
+
+  it("probes the events endpoint with an empty payload, not dataset metadata", async () => {
+    const source = await read("lib/marketing/validate-token.ts");
+    assert.match(source, /\/events\?access_token=/);
+    assert.match(source, /JSON\.stringify\(\{ data: \[\] \}\)/);
+    assert.equal(/fields=id/.test(source), false);
   });
 });
