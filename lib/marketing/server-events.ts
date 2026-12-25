@@ -55,6 +55,11 @@ export async function sendServerMarketingEvent(
   const eventTime = Math.floor(Date.now() / 1000);
   const results: ServerEventOutcome[] = [];
 
+  if (!settings.metaPixelId || !settings.metaCapiToken) {
+    console.warn(
+      `[marketing] meta server event skipped: event=${event.eventName} pixel_missing=${!settings.metaPixelId} token_missing=${!settings.metaCapiToken}`,
+    );
+  }
   if (settings.metaPixelId && settings.metaCapiToken) {
     const url =
       `${META_ENDPOINT}/${encodeURIComponent(settings.metaPixelId)}` +
@@ -182,8 +187,15 @@ function describeVendorReceipt(body: string): string {
       messages?: unknown;
     };
     if (typeof parsed.events_received !== "number") return "";
-    const messages = Array.isArray(parsed.messages) ? parsed.messages.length : 0;
-    return `events_received=${parsed.events_received} messages=${messages}`;
+    const rawMessages = Array.isArray(parsed.messages) ? parsed.messages : [];
+    const messages = rawMessages.length;
+    // Meta warnings (messages[]) can name why an accepted event is not
+    // visible where expected; log sanitised text, not just the count.
+    const messageText = rawMessages
+      .filter((m): m is string => typeof m === "string")
+      .map((m) => m.replace(/access_token=[^\s&]+/gi, "access_token=[redacted]").replace(/\s+/g, " ").slice(0, 200))
+      .join(" | ");
+    return `events_received=${parsed.events_received} messages=${messages}${messageText ? ` message_text="${messageText}"` : ""}`;
   } catch {
     return "";
   }

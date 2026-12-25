@@ -54,6 +54,7 @@ type MarketingBody = {
   metaCapiToken?: unknown;
   clearMetaCapiToken?: unknown;
   metaTestEventCode?: unknown;
+  clearMetaTestEventCode?: unknown;
   tiktokPixelId?: unknown;
   tiktokApiToken?: unknown;
   clearTiktokApiToken?: unknown;
@@ -101,7 +102,7 @@ export async function PATCH(request: Request) {
 
   // --- marketing ----------------------------------------------------------
   const has = (key: keyof MarketingBody) => Object.prototype.hasOwnProperty.call(body, key);
-  const wantsClear = (key: "clearMetaCapiToken" | "clearTiktokApiToken") =>
+  const wantsClear = (key: "clearMetaCapiToken" | "clearTiktokApiToken" | "clearMetaTestEventCode") =>
     has(key) && body[key] === true;
 
   if (has("metaPixelId")) {
@@ -116,7 +117,12 @@ export async function PATCH(request: Request) {
     update.meta_pixel_id = pixelId;
   }
 
-  if (has("metaTestEventCode")) {
+  // Same keep-on-empty semantics as the tokens: a stale/empty admin form must
+  // never silently wipe a saved test code (that routes server Purchase to
+  // the live dataset and makes Test Events look broken). Clearing is explicit.
+  if (wantsClear("clearMetaTestEventCode")) {
+    update.meta_test_event_code = null;
+  } else if (has("metaTestEventCode")) {
     const raw = body.metaTestEventCode;
     const code = cleanMetaTestEventCode(raw);
     if (typeof raw === "string" && raw.trim() && code === null) {
@@ -125,7 +131,7 @@ export async function PATCH(request: Request) {
         { status: 422 },
       );
     }
-    update.meta_test_event_code = code;
+    if (code !== null) update.meta_test_event_code = code;
   }
 
   if (has("tiktokPixelId")) {

@@ -121,6 +121,7 @@ export default function MarketingForm({
   const [clearMeta, setClearMeta] = useState(false);
   const [metaSaved, setMetaSaved] = useState(metaTokenSaved);
   const [metaTestEventCode, setMetaTestEventCode] = useState(initialMetaTestEventCode);
+  const [clearTestCode, setClearTestCode] = useState(false);
 
   const [tiktokPixelId, setTiktokPixelId] = useState(initialTiktokPixelId);
   const [tiktokToken, setTiktokToken] = useState("");
@@ -145,7 +146,8 @@ export default function MarketingForm({
           // mean "keep", and the route relies on that to avoid wiping a token.
           ...(metaToken.trim() ? { metaCapiToken: metaToken.trim() } : {}),
           ...(clearMeta ? { clearMetaCapiToken: true } : {}),
-          metaTestEventCode: metaTestEventCode.trim(),
+          ...(metaTestEventCode.trim() ? { metaTestEventCode: metaTestEventCode.trim() } : {}),
+          ...(clearTestCode ? { clearMetaTestEventCode: true } : {}),
           tiktokPixelId: tiktokPixelId.trim(),
           ...(tiktokToken.trim() ? { tiktokApiToken: tiktokToken.trim() } : {}),
           ...(clearTiktok ? { clearTiktokApiToken: true } : {}),
@@ -183,6 +185,7 @@ export default function MarketingForm({
       setTiktokToken("");
       setClearMeta(false);
       setClearTiktok(false);
+      setClearTestCode(false);
 
       setMessage({ text: "تم حفظ إعدادات التسويق", ok: true });
     } catch {
@@ -256,8 +259,20 @@ export default function MarketingForm({
           </div>
           <p className="mt-1.5 text-xs text-navy-soft">
             للاختبار فقط من Events Manager › Test Events. امسحه بعد الاختبار عشان
-            الأحداث الحقيقية ما تروحش لبيئة الاختبار.
+            الأحداث الحقيقية ما تروحش لبيئة الاختبار. أحداث المتصفح بتظهر في
+            Test Events بس لو فتحت الموقع من داخل Test Events نفسه.
           </p>
+          {initialMetaTestEventCode ? (
+            <label className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-rose-600">
+              <input
+                type="checkbox"
+                checked={clearTestCode}
+                onChange={(event) => setClearTestCode(event.target.checked)}
+                className="size-3.5 accent-rose-500"
+              />
+              مسح كود Test Events المحفوظ
+            </label>
+          ) : null}
         </div>
       </fieldset>
 
