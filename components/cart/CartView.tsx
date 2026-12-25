@@ -389,6 +389,9 @@ export default function CartView({ dict }: { dict: Dictionary }) {
         reset();
         router.push(`/order/${result.id}`);
       } catch {
+        // Reset the guard or checkout stays dead until reload — and a reload
+        // mints a new idempotency key, risking a duplicate order/Purchase.
+        submittingRef.current = false;
         setError(dict.checkout.genericError);
       }
     });
