@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSafkaOrdersEnabled, sendSafkaOrder } from "@/lib/safka/orders";
-import { resolveSafkaPropertyId } from "@/lib/safka/order-payload";
+import { resolveSafkaLines } from "@/lib/safka/property";
 import {
   CHAIR_PRODUCT_ID,
   chairOfferCommission,
@@ -12,13 +12,13 @@ import { foldedOrderCommission } from "@/lib/orders/pricing";
 import { allLinesFolded } from "@/lib/products/pricing";
 
 /**
- * POST /api/admin/orders/[id]/safka — deliberately-manual forwarding of ONE
+ * POST /api/admin/orders/[id]/safka — manual fallback forwarding of ONE
  * order to Safka, using the exact same payload builder as the checkout.
  *
  * Safety rails:
  *   - the action only exists when SAFKA_ORDERS_ENABLED === "true" (gate
  *     re-checked here, never trusted from the client)
- *   - never automatic: the merchant clicks the button per order
+ *   - automatic forwarding happens at checkout; this button is the fallback when that failed
  *   - on success the returned Safka order id is stored on our order row
  */
 export async function POST(
@@ -108,15 +108,15 @@ export async function POST(
 
   const productById = new Map(products.map((product) => [product.id, product]));
 
-  const lines = items.map((item) => {
-    const product = item.product_id ? productById.get(item.product_id) : undefined;
-    return {
-      safkaProductId: product?.safka_product_id ?? null,
-      safkaPropertyId: resolveSafkaPropertyId(product?.variants),
+  const lines = await resolveSafkaLines(
+    items.map((item) => ({
+      product: item.product_id ? productById.get(item.product_id) : undefined,
       quantity: item.quantity,
-      commission: product?.commission == null ? null : Number(product.commission),
-    };
-  });
+    })),
+    async (productId, variants) => {
+      await admin.from("products").update({ variants: variants as never }).eq("id", productId);
+    },
+  );
 
   // Bundle-offer orders (/lp/chair) carry a discounted total, so commission
   // must be total - cost x qty - Safka shipping (once), never per-unit
@@ -196,14 +196,26 @@ export async function POST(
     { mode: "admin" },
   );
 
-  // Only a successful, acknowledged send is recorded; a failed one leaves the
-  // order untouched (status stays pending) so the merchant can retry.
-  if (outcome.sent && outcome.safkaOrderId) {
-    await admin
-      .from("orders")
-      .update({ safka_order_id: outcome.safkaOrderId })
-      .eq("id", id);
-  }
+  // Record the outcome either way: success stores the Safka id (which also
+  // blocks any duplicate resend); failure stores Safka's exact reason for
+  // admin only, so a blocked phone is diagnosable without retrying blindly.
+  await admin
+    .from("orders")
+    .update(
+      outcome.sent
+        ? {
+            safka_order_id: outcome.safkaOrderId,
+            safka_send_status: "sent",
+            safka_send_error: null,
+            safka_send_attempted_at: new Date().toISOString(),
+          }
+        : {
+            safka_send_status: "failed",
+            safka_send_error: outcome.error ?? "رفضت صفقة استلام الطلب",
+            safka_send_attempted_at: new Date().toISOString(),
+          },
+    )
+    .eq("id", id);
 
   return NextResponse.json(
     {

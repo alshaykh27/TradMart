@@ -127,7 +127,7 @@ function toGallery(product: SafkaProduct): string[] | null {
 
 function toVariants(product: SafkaProduct): Record<string, unknown>[] | null {
   const props = product.properties ?? [];
-  if (props.length < 2) return null;
+  if (props.length < 1) return null;
   return props.map((p: SafkaProductProperty) => ({
     _id: p._id ?? null,
     key: p.key ?? null,

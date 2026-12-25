@@ -17,7 +17,7 @@ import {
   chairOfferTotal,
   isValidChairOfferQty,
 } from "./chair-offer";
-import { resolveSafkaPropertyId } from "@/lib/safka/order-payload";
+import { resolveSafkaLines } from "@/lib/safka/property";
 import { resolveOrderCity } from "@/lib/safka/cities";
 import { sendSafkaOrder } from "@/lib/safka/orders";
 import { sendNewOrderTelegramAlert } from "@/lib/notify/telegram";
@@ -328,15 +328,12 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   // automatic sends. Never fails the local order; when not allowed, the exact
   // payload that would be sent is logged (no secrets).
   const productById = new Map((products ?? []).map((product) => [product.id, product]));
-  const safkaLines: SafkaOrderLineInput[] = rows.map((row) => {
-    const product = productById.get(row.product_id);
-    return {
-      safkaProductId: product?.safka_product_id ?? null,
-      safkaPropertyId: resolveSafkaPropertyId(product?.variants),
-      quantity: row.quantity,
-      commission: product?.commission == null ? null : Number(product.commission),
-    };
-  });
+  const safkaLines: SafkaOrderLineInput[] = await resolveSafkaLines(
+    rows.map((row) => ({ product: productById.get(row.product_id), quantity: row.quantity })),
+    async (productId, variants) => {
+      await admin.from("products").update({ variants: variants as never }).eq("id", productId);
+    },
+  );
 
   let safkaAlert: "sent" | "failed" | "not_sent" = "not_sent";
   let safkaOrderId: string | null = null;
@@ -355,23 +352,47 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       },
       { mode: "checkout" },
     );
+    const attemptedAt = new Date().toISOString();
     if (outcome.sent) {
       safkaAlert = "sent";
       safkaOrderId = outcome.safkaOrderId;
-      if (outcome.safkaOrderId) {
-        await admin
-          .from("orders")
-          .update({ safka_order_id: outcome.safkaOrderId })
-          .eq("id", orderId);
-      }
-    } else if (!outcome.dryRun) {
-      // Forwarding was attempted and failed: the order stays with us and
-      // the merchant sends it manually from admin (guarded against resend
-      // once a Safka id exists). The customer sees success either way.
+      await admin
+        .from("orders")
+        .update({
+          safka_order_id: outcome.safkaOrderId,
+          safka_send_status: "sent",
+          safka_send_error: null,
+          safka_send_attempted_at: attemptedAt,
+        })
+        .eq("id", orderId);
+    } else {
+      // Attempted-and-rejected (e.g. Safka blocks the phone) and gate-off
+      // dry-runs both need the manual fallback + internal alert. The exact
+      // reason is stored for admin only; the customer sees success either way.
       safkaAlert = "failed";
+      const reason = outcome.dryRun
+        ? "التحويل التلقائي غير مفعّل في إعدادات الخادم (SAFKA_ORDERS_ENABLED / SAFKA_AUTO_FORWARD)"
+        : (outcome.error ?? "رفضت صفقة استلام الطلب");
+      await admin
+        .from("orders")
+        .update({
+          safka_send_status: "failed",
+          safka_send_error: reason,
+          safka_send_attempted_at: attemptedAt,
+        })
+        .eq("id", orderId);
     }
-  } catch {
+  } catch (error) {
     safkaAlert = "failed";
+    await admin
+      .from("orders")
+      .update({
+        safka_send_status: "failed",
+        safka_send_error: error instanceof Error ? error.message : "فشل التحويل التلقائي لصفقة",
+        safka_send_attempted_at: new Date().toISOString(),
+      })
+      .eq("id", orderId)
+      .then(() => undefined, () => undefined);
   }
 
   // New-order alert (Telegram) AFTER the Safka attempt, so one message

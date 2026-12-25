@@ -192,6 +192,9 @@ export type Database = {
         Row: {
           id: string;
           safka_order_id: string | null;
+          safka_send_status: string | null;
+          safka_send_error: string | null;
+          safka_send_attempted_at: string | null;
           customer_name: string;
           phone: string;
           country: string;
@@ -211,6 +214,9 @@ export type Database = {
         Insert: {
           id?: string;
           safka_order_id?: string | null;
+          safka_send_status?: string | null;
+          safka_send_error?: string | null;
+          safka_send_attempted_at?: string | null;
           customer_name: string;
           phone: string;
           country: string;
@@ -230,6 +236,9 @@ export type Database = {
         Update: {
           id?: string;
           safka_order_id?: string | null;
+          safka_send_status?: string | null;
+          safka_send_error?: string | null;
+          safka_send_attempted_at?: string | null;
           customer_name?: string;
           phone?: string;
           country?: string;
@@ -283,6 +292,8 @@ export type Database = {
           meta_pixel_id: string | null;
           /** Server-only. Never leaves the server. */
           meta_capi_token: string | null;
+          /** Server-only Meta Test Events code; null in normal operation. */
+          meta_test_event_code: string | null;
           /** Public. */
           tiktok_pixel_id: string | null;
           /** Server-only. Never leaves the server. */
@@ -301,6 +312,7 @@ export type Database = {
           shipping_fold_default?: number;
           meta_pixel_id?: string | null;
           meta_capi_token?: string | null;
+          meta_test_event_code?: string | null;
           tiktok_pixel_id?: string | null;
           tiktok_api_token?: string | null;
           facebook_url?: string | null;
@@ -315,6 +327,7 @@ export type Database = {
           shipping_fold_default?: number;
           meta_pixel_id?: string | null;
           meta_capi_token?: string | null;
+          meta_test_event_code?: string | null;
           tiktok_pixel_id?: string | null;
           tiktok_api_token?: string | null;
           facebook_url?: string | null;

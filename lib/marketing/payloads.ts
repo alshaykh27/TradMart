@@ -80,6 +80,8 @@ export type MetaCapiPayloadInput = {
   numItems?: number | null;
   contentIds?: string[] | null;
   userData?: MetaUserData;
+  /** Meta Test Events code; top-level test_event_code when set. */
+  testEventCode?: string | null;
 };
 
 export function buildMetaCapiPayload(input: MetaCapiPayloadInput): Record<string, unknown> {
@@ -113,7 +115,10 @@ export function buildMetaCapiPayload(input: MetaCapiPayloadInput): Record<string
     event.event_source_url = input.eventSourceUrl;
   }
 
-  return { data: [event] };
+  return {
+    data: [event],
+    ...(input.testEventCode ? { test_event_code: input.testEventCode } : {}),
+  };
 }
 
 export type TikTokEventsPayloadInput = {

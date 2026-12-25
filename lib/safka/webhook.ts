@@ -158,7 +158,7 @@ export function normalizeProductHook(payload: unknown): NormalizedProductHook | 
     properties.length === 0 || properties.some((entry) => entry.is_available !== false);
 
   const variants: Record<string, string | number | boolean | null>[] | null =
-    properties.length > 1 ? properties.map((entry) => ({
+    properties.length > 0 ? properties.map((entry) => ({
       _id: firstText(entry, ["_id", "id"]),
       key: firstText(entry, ["key", "name", "label"]),
       value: toStock(entry.value),

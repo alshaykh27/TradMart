@@ -11,6 +11,7 @@ import {
   withoutFoldKeys,
 } from "@/lib/products/fold-columns";
 import {
+  cleanMetaTestEventCode,
   cleanPixelId,
   isValidAccessToken,
   isValidMetaPixelId,
@@ -51,6 +52,7 @@ type MarketingBody = {
   metaPixelId?: unknown;
   metaCapiToken?: unknown;
   clearMetaCapiToken?: unknown;
+  metaTestEventCode?: unknown;
   tiktokPixelId?: unknown;
   tiktokApiToken?: unknown;
   clearTiktokApiToken?: unknown;
@@ -111,6 +113,18 @@ export async function PATCH(request: Request) {
       );
     }
     update.meta_pixel_id = pixelId;
+  }
+
+  if (has("metaTestEventCode")) {
+    const raw = body.metaTestEventCode;
+    const code = cleanMetaTestEventCode(raw);
+    if (typeof raw === "string" && raw.trim() && code === null) {
+      return NextResponse.json(
+        { ok: false, error: "كود Test Events غير صالح — شكله TEST12345" },
+        { status: 422 },
+      );
+    }
+    update.meta_test_event_code = code;
   }
 
   if (has("tiktokPixelId")) {
@@ -222,13 +236,13 @@ export async function PATCH(request: Request) {
     () =>
       admin
         .from("settings")
-        .select("shipping_markup, shipping_fold_default, meta_pixel_id, tiktok_pixel_id")
+        .select("shipping_markup, shipping_fold_default, meta_pixel_id, meta_test_event_code, tiktok_pixel_id")
         .eq("id", SETTINGS_ID)
         .maybeSingle(),
     () =>
       admin
         .from("settings")
-        .select("shipping_markup, meta_pixel_id, tiktok_pixel_id")
+        .select("shipping_markup, meta_pixel_id, meta_test_event_code, tiktok_pixel_id")
         .eq("id", SETTINGS_ID)
         .maybeSingle(),
   );
@@ -270,6 +284,7 @@ export async function PATCH(request: Request) {
     shippingFoldDefault: data.shipping_fold_default == null ? 85 : Number(data.shipping_fold_default),
     saved: {
       metaPixelId: data.meta_pixel_id ?? null,
+      metaTestEventCode: data.meta_test_event_code ?? null,
       tiktokPixelId: data.tiktok_pixel_id ?? null,
     },
     social: {

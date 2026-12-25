@@ -15,9 +15,13 @@ type SafkaResult = {
 export default function SendToSafka({
   orderId,
   currentSafkaId,
+  sendStatus,
+  sendError,
 }: {
   orderId: string;
   currentSafkaId: string | null;
+  sendStatus?: string | null;
+  sendError?: string | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SafkaResult | null>(null);
@@ -50,14 +54,20 @@ export default function SendToSafka({
             </p>
           ) : (
             <p className="mt-0.5 text-xs text-navy-soft">
-              يُرسل هذا الطلب فقط يدويًا عبر هذا الزر — لا يُرسل أي طلب تلقائيًا.
+              الطلبات تُحوَّل لصفقة تلقائيًا لحظة الطلب؛ هذا الزر للإرسال اليدوي
+              الاحتياطي لو فشل التحويل التلقائي.
             </p>
           )}
+          {!currentSafkaId && sendStatus === "failed" && sendError ? (
+            <p className="mt-1 rounded-lg bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700">
+              سبب فشل آخر محاولة: {sendError}
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
           onClick={send}
-          disabled={busy}
+          disabled={busy || Boolean(currentSafkaId)}
           className="rounded-2xl bg-brand px-4 py-2 font-bold text-white transition hover:bg-brand-dark disabled:opacity-50"
         >
           {busy ? "جارٍ الإرسال…" : "إرسال إلى سافكا"}
