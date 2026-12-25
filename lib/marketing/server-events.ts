@@ -118,18 +118,65 @@ async function postJson(
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
+    const body = await response.text().catch(() => "");
     if (!response.ok) {
-      // Log the status code only. The response body can echo the access token
-      // back, and this must never end up in a log.
-      const detail = `HTTP ${response.status}`;
+      // Meta returns HTTP 400 for both payload and token problems; the error
+      // object is the only thing that tells them apart. Log its code/subcode/
+      // message, sanitised and truncated, never the raw body or the token.
+      const detail = `HTTP ${response.status} ${describeVendorError(body)}`.trim();
       console.error(`[marketing] ${platform} server event failed: ${detail}`);
       return { sent: false, platform, detail };
     }
 
+    const receipt = describeVendorReceipt(body);
+    if (receipt) {
+      console.info(`[marketing] ${platform} server event accepted: ${receipt}`);
+    }
     return { sent: true, platform };
   } catch (error) {
     const detail = error instanceof Error ? error.name : "request-failed";
     console.error(`[marketing] ${platform} server event failed: ${detail}`);
     return { sent: false, platform, detail };
+  }
+}
+
+/** Extracts code/subcode/message from a vendor error body, safely. */
+function describeVendorError(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as {
+      error?: { code?: unknown; error_subcode?: unknown; message?: unknown };
+    };
+    const err = parsed.error;
+    if (!err) return "";
+    const parts: string[] = [];
+    if (typeof err.code === "number") parts.push(`code=${err.code}`);
+    if (typeof err.error_subcode === "number") {
+      parts.push(`subcode=${err.error_subcode}`);
+    }
+    if (typeof err.message === "string") {
+      const message = err.message
+        .replace(/access_token=[^\s&]+/gi, "access_token=[redacted]")
+        .replace(/\s+/g, " ")
+        .slice(0, 240);
+      parts.push(`message="${message}"`);
+    }
+    return parts.join(" ");
+  } catch {
+    return "";
+  }
+}
+
+/** Meta returns events_received even on HTTP 200; log it as the receipt. */
+function describeVendorReceipt(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as {
+      events_received?: unknown;
+      messages?: unknown;
+    };
+    if (typeof parsed.events_received !== "number") return "";
+    const messages = Array.isArray(parsed.messages) ? parsed.messages.length : 0;
+    return `events_received=${parsed.events_received} messages=${messages}`;
+  } catch {
+    return "";
   }
 }

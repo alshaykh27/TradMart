@@ -70,7 +70,8 @@ describe("access token validation", () => {
     assert.equal(isValidAccessToken(""), false);
     assert.equal(isValidAccessToken("   "), false);
     assert.equal(isValidAccessToken("has space"), false);
-    assert.equal(isValidAccessToken("x".repeat(513)), false);
+    assert.equal(isValidAccessToken("x".repeat(600)), true, "Meta CAPI tokens can exceed 512 chars");
+    assert.equal(isValidAccessToken("x".repeat(2049)), false);
     assert.equal(isValidAccessToken(null), false);
   });
 });
@@ -252,9 +253,10 @@ describe("browser payloads", () => {
 
 describe("personal data is hashed, never sent raw", () => {
   it("normalises a phone the way Meta requires", () => {
-    assert.equal(normalisePhoneForHash("+20 100 123 4567"), "+201001234567");
-    assert.equal(normalisePhoneForHash("01001234567"), "01001234567");
-    assert.equal(normalisePhoneForHash("(010) 123-4567"), "0101234567");
+    assert.equal(normalisePhoneForHash("+20 100 123 4567"), "201001234567");
+    assert.equal(normalisePhoneForHash("01001234567"), "201001234567");
+    assert.equal(normalisePhoneForHash("00201001234567"), "201001234567");
+    assert.equal(normalisePhoneForHash("(010) 1234-5678"), "201012345678");
   });
 
   it("splits and lowercases a name", () => {
@@ -286,6 +288,22 @@ describe("personal data is hashed, never sent raw", () => {
     const b = buildMetaUserData({ phone: "+20 100 123 4567", customerName: "ahmed" });
     assert.equal(a.ph, b.ph, "formatting differences must not change the hash");
     assert.equal(a.fn, b.fn);
+  });
+
+  it("drops a non-IP client_ip_address instead of failing the whole event", () => {
+    assert.equal(buildMetaUserData({ ip: "unknown" }).client_ip_address, undefined);
+    assert.equal(buildMetaUserData({ ip: "999.1.1.1" }).client_ip_address, undefined);
+    assert.equal(buildMetaUserData({ ip: "2001:db8::1" }).client_ip_address, "2001:db8::1");
+  });
+
+  it("carries valid fbc/fbp cookies and drops malformed ones", () => {
+    const data = buildMetaUserData({
+      fbc: "fb.1.1700000000000.IwAR123",
+      fbp: "fb.1.1700000000000.123456789",
+    });
+    assert.equal(data.fbc, "fb.1.1700000000000.IwAR123");
+    assert.equal(data.fbp, "fb.1.1700000000000.123456789");
+    assert.equal(buildMetaUserData({ fbc: "junk", fbp: "junk" }).fbc, undefined);
   });
 
   it("omits user data entirely when nothing is supplied", () => {
@@ -479,11 +497,13 @@ describe("event wiring", () => {
     assert.match(create, /eventId: string/);
   });
 
-  it("never logs a token or a vendor response body", async () => {
+  it("logs only sanitised vendor error fields, never a token or raw body", async () => {
     const source = await read("lib/marketing/server-events.ts");
-    // Only a status code may be logged: the body can echo the token back.
-    assert.match(source, /`HTTP \$\{response\.status\}`/);
-    assert.equal(/await response\.json\(\)/.test(source), false);
+    // HTTP 400 alone cannot distinguish a bad payload from a bad token, so
+    // code/subcode/message are logged after redaction and truncation.
+    assert.match(source, /describeVendorError/);
+    assert.match(source, /access_token=\[redacted\]/);
+    assert.equal(/console\.(log|info|error)\([^)]*body/.test(source), false);
     assert.equal(/console\.(log|info)\([^)]*token/i.test(source), false);
   });
 });

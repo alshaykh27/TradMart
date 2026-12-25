@@ -26,6 +26,8 @@ export type MetaUserData = {
   ln?: string;
   client_ip_address?: string;
   client_user_agent?: string;
+  fbc?: string;
+  fbp?: string;
 };
 
 function sha256Hex(value: string): string {
@@ -41,6 +43,8 @@ export type MetaUserDataInput = {
   customerName?: string | null;
   ip?: string | null;
   userAgent?: string | null;
+  fbc?: string | null;
+  fbp?: string | null;
 };
 
 /**
@@ -63,8 +67,19 @@ export function buildMetaUserData(input: MetaUserDataInput): MetaUserData {
     if (ln) data.ln = sha256Hex(ln);
   }
 
-  if (input.ip) data.client_ip_address = input.ip;
+  // Meta rejects the whole event (HTTP 400) for a malformed
+  // client_ip_address, and getClientIp() falls back to "unknown" when no
+  // proxy header is present. Only send values that are actually IPs.
+  if (input.ip && isIpAddress(input.ip.trim())) {
+    data.client_ip_address = input.ip.trim();
+  }
   if (input.userAgent) data.client_user_agent = input.userAgent;
+  if (input.fbc && /^fb\.1\.[0-9]+\..+/.test(input.fbc.trim())) {
+    data.fbc = input.fbc.trim();
+  }
+  if (input.fbp && /^fb\.1\.[0-9]+\.[0-9]+$/.test(input.fbp.trim())) {
+    data.fbp = input.fbp.trim();
+  }
 
   return data;
 }
@@ -165,4 +180,13 @@ export function buildTikTokEventsPayload(input: TikTokEventsPayloadInput): Recor
   }
 
   return payload;
+}
+
+function isIpAddress(value: string): boolean {
+  if (/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(value)) {
+    return value.split(".").every((part) => Number(part) <= 255);
+  }
+  // IPv6 (including :: compression and an optional zone id stripped by caller
+  // proxies). Deliberately permissive on grouping, strict on characters.
+  return /^[0-9a-fA-F:]+$/.test(value) && value.includes(":");
 }

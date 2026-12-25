@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createOrder, OrderValidationError } from "@/lib/orders/create";
 import { orderRequestSchema, isHoneypotFilled } from "@/lib/orders/schema";
 import { checkRateLimit, getClientIp } from "@/lib/orders/rate-limit";
@@ -100,9 +100,12 @@ export async function POST(request: Request) {
         undefined,
     });
 
-    // Best-effort, and deliberately NOT awaited: the customer's order is
-    // already persisted, so the response must not wait on two ad networks.
-    void sendPurchaseEvent(
+    // Best-effort, but scheduled with after(): a bare floating promise can
+    // be frozen/killed when the serverless response returns, silently
+    // dropping the server Purchase. after() keeps the invocation alive
+    // until the send settles without delaying the customer's response.
+    after(() =>
+      sendPurchaseEvent(
       {
         orderId: order.orderId,
         eventId: order.eventId,
@@ -112,11 +115,12 @@ export async function POST(request: Request) {
         phone: parsed.data.phone,
         customerName: parsed.data.customerName,
       },
-      request,
-      ip,
-    ).catch(() => {
-      // sendServerMarketingEvent already logs; never surface this.
-    });
+        request,
+        ip,
+      ).catch(() => {
+        // sendServerMarketingEvent already logs; never surface this.
+      }),
+    );
 
     logOrdersPost({
       outcome: "success",
@@ -179,7 +183,7 @@ async function sendPurchaseEvent(
   await sendServerMarketingEvent({
     eventName: "Purchase",
     eventId: order.eventId,
-    eventSourceUrl: request.headers.get("referer") ?? null,
+    eventSourceUrl: eventSourceUrl(request),
     currency: order.currency,
     value: order.total,
     numItems,
@@ -191,6 +195,41 @@ async function sendPurchaseEvent(
       customerName: order.customerName,
       ip,
       userAgent: request.headers.get("user-agent"),
+      fbc: cookieValue(request, "_fbc"),
+      fbp: cookieValue(request, "_fbp"),
     }),
   });
+}
+
+/** Meta requires event_source_url for website events; never send it empty. */
+function eventSourceUrl(request: Request): string {
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).toString();
+    } catch {
+      // fall through to the request origin
+    }
+  }
+  try {
+    return new URL("/lp/chair", request.url).toString();
+  } catch {
+    return "https://trad-mart.vercel.app/lp/chair";
+  }
+}
+
+function cookieValue(request: Request, name: string): string | null {
+  const header = request.headers.get("cookie");
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) {
+      try {
+        return decodeURIComponent(rest.join("="));
+      } catch {
+        return rest.join("=");
+      }
+    }
+  }
+  return null;
 }
