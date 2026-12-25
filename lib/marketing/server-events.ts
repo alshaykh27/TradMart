@@ -76,6 +76,12 @@ export async function sendServerMarketingEvent(
           userData: event.userData,
           testEventCode: settings.metaTestEventCode,
         }),
+        // Safe diagnostics only: never the token or the test code itself.
+        // test_code_present proves whether the event was routed to Test
+        // Events or to the live dataset — the 2026-12-25 Purchase was
+        // accepted (events_received=1) yet invisible in Test Events, and
+        // the old log line could not tell which dataset it landed in.
+        `event=${event.eventName} event_id=${event.eventId} pixel=${settings.metaPixelId} value=${event.value ?? ""} test_code_present=${settings.metaTestEventCode ? "true" : "false"}`,
       ),
     );
   }
@@ -108,7 +114,9 @@ async function postJson(
   platform: ServerEventOutcome["platform"],
   url: string,
   payload: Record<string, unknown>,
+  logContext = "",
 ): Promise<ServerEventOutcome> {
+  const context = logContext ? ` ${logContext}` : "";
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -124,18 +132,18 @@ async function postJson(
       // object is the only thing that tells them apart. Log its code/subcode/
       // message, sanitised and truncated, never the raw body or the token.
       const detail = `HTTP ${response.status} ${describeVendorError(body)}`.trim();
-      console.error(`[marketing] ${platform} server event failed: ${detail}`);
+      console.error(`[marketing] ${platform} server event failed:${context} ${detail}`);
       return { sent: false, platform, detail };
     }
 
     const receipt = describeVendorReceipt(body);
     if (receipt) {
-      console.info(`[marketing] ${platform} server event accepted: ${receipt}`);
+      console.info(`[marketing] ${platform} server event accepted:${context} ${receipt}`);
     }
     return { sent: true, platform };
   } catch (error) {
     const detail = error instanceof Error ? error.name : "request-failed";
-    console.error(`[marketing] ${platform} server event failed: ${detail}`);
+    console.error(`[marketing] ${platform} server event failed:${context} ${detail}`);
     return { sent: false, platform, detail };
   }
 }
