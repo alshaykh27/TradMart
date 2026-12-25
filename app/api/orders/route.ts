@@ -94,6 +94,7 @@ export async function POST(request: Request) {
       address: parsed.data.address,
       items: parsed.data.items,
       chairOffer: parsed.data.offer === "chair",
+      idempotencyKey: parsed.data.idempotencyKey,
       attribution:
         parsed.data.attribution ??
         sanitizeAttribution({ referrer: request.headers.get("referer") ?? undefined }) ??
@@ -104,7 +105,9 @@ export async function POST(request: Request) {
     // be frozen/killed when the serverless response returns, silently
     // dropping the server Purchase. after() keeps the invocation alive
     // until the send settles without delaying the customer's response.
-    after(() =>
+    // An idempotent replay must not re-fire the server Purchase; the
+    // original attempt already sent it with this same eventId.
+    if (!order.duplicate) after(() =>
       sendPurchaseEvent(
       {
         orderId: order.orderId,

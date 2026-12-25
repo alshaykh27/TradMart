@@ -64,6 +64,8 @@ export default function ChairOrderForm({
   const offerTotal = qty === 1 ? price : chairOfferTotal(qty);
   const savings = chairOfferSavings(qty);
   const checkoutTracked = useRef(false);
+  // One key per checkout attempt; retries replay the same order server-side.
+  const idempotencyKey = useRef<string>(crypto.randomUUID());
 
   const loadGovernorates = useCallback(() => {
     setGovState("loading");
@@ -143,6 +145,7 @@ export default function ChairOrderForm({
           ),
           website: form.website,
           offer: "chair",
+          idempotencyKey: idempotencyKey.current,
           attribution: readStoredAttribution(),
           items: [{ productId, qty }],
         }),

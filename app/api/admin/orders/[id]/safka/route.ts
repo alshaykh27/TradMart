@@ -74,7 +74,7 @@ export async function POST(
 
   const { data: items, error: itemsError } = await admin
     .from("order_items")
-    .select("product_id, quantity")
+    .select("product_id, quantity, safka_property_id")
     .eq("order_id", id)
     .order("id");
 
@@ -112,6 +112,7 @@ export async function POST(
     items.map((item) => ({
       product: item.product_id ? productById.get(item.product_id) : undefined,
       quantity: item.quantity,
+      safkaPropertyId: item.safka_property_id,
     })),
     async (productId, variants) => {
       await admin.from("products").update({ variants: variants as never }).eq("id", productId);

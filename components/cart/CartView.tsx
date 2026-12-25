@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { useCart } from "@/components/cart/CartProvider";
+import { cartItemKey, useCart } from "@/components/cart/CartProvider";
+import { parseProductVariants, type ProductVariant } from "@/lib/products/variants";
 import { createClient } from "@/lib/supabase/client";
 import { trackMarketingEvent } from "@/lib/marketing/browser";
 import { allLinesFolded, shippingFoldApplied, storefrontPrice } from "@/lib/products/pricing";
@@ -36,6 +37,7 @@ type LineProduct = {
   /** "Free shipping" fold columns, read with the base price for the rule. */
   shipping_included: boolean;
   shipping_fold: number | null;
+  variants?: unknown;
 };
 
 type CheckoutForm = {
@@ -64,7 +66,7 @@ const EMPTY_FORM: CheckoutForm = {
 };
 
 export default function CartView({ dict }: { dict: Dictionary }) {
-  const { items, count, setQty, remove, reset } = useCart();
+  const { items, count, setQty, remove, reset, setVariant } = useCart();
   const router = useRouter();
 
   const [products, setProducts] = useState<LineProduct[]>([]);
@@ -73,6 +75,12 @@ export default function CartView({ dict }: { dict: Dictionary }) {
   const [cities, setCities] = useState<CityOption[]>([]);
   const [form, setForm] = useState<CheckoutForm>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
+  const [variantsByProduct, setVariantsByProduct] = useState<Record<string, ProductVariant[]>>({});
+  // One idempotency key per checkout attempt: double taps and retries of the
+  // same attempt replay the same order server-side. Regenerated only after a
+  // successful order, so a new intentional order is never blocked.
+  const idempotencyKey = useRef<string>(crypto.randomUUID());
+  const submittingRef = useRef(false);
   const [isPending, startTransition] = useTransition();
 
   const ids = useMemo(() => items.map((item) => item.productId), [items]);
@@ -87,13 +95,13 @@ export default function CartView({ dict }: { dict: Dictionary }) {
       () =>
         supabase
           .from("products")
-          .select("id, name, price, image_url, stock, shipping_included, shipping_fold")
+          .select("id, name, price, image_url, stock, shipping_included, shipping_fold, variants")
           .eq("is_published", true)
           .in("id", ids),
       () =>
         supabase
           .from("products")
-          .select("id, name, price, image_url, stock")
+          .select("id, name, price, image_url, stock, variants")
           .eq("is_published", true)
           .in("id", ids),
     ).then(({ data, error }) => {
@@ -148,6 +156,32 @@ export default function CartView({ dict }: { dict: Dictionary }) {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    for (const product of products) {
+      if (parseProductVariants(product.variants).length > 0) continue;
+      if (variantsByProduct[product.id]) continue;
+      fetch(`/api/products/${product.id}/variants`)
+        .then((res) => res.json())
+        .then((json: { variants?: ProductVariant[] }) => {
+          if (!cancelled && Array.isArray(json.variants)) {
+            setVariantsByProduct((prev) => ({ ...prev, [product.id]: json.variants ?? [] }));
+          }
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+    // variantsByProduct is a cache; refetching on its change would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products]);
+
+  const variantsFor = (product: LineProduct): ProductVariant[] =>
+    parseProductVariants(product.variants).length > 0
+      ? parseProductVariants(product.variants)
+      : (variantsByProduct[product.id] ?? []);
+
   const productById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
     [products],
@@ -186,12 +220,25 @@ export default function CartView({ dict }: { dict: Dictionary }) {
 
   const unavailable = useMemo(
     () =>
-      items.map((item) => ({
-        productId: item.productId,
-        missing: loadedKey !== idsKey || !productById.has(item.productId),
-        out: (productById.get(item.productId)?.stock ?? 0) <= 0,
-      })),
-    [items, loadedKey, idsKey, productById],
+      items.map((item) => {
+        const product = productById.get(item.productId);
+        const variants = product ? variantsFor(product) : [];
+        const available = variants.filter((variant) => variant.available);
+        const chosen = available.find((variant) => variant.id === item.variantId);
+        const variantStock = chosen?.stock ?? null;
+        return {
+          productId: item.productId,
+          missing: loadedKey !== idsKey || !product,
+          out:
+            (product?.stock ?? 0) <= 0 ||
+            item.qty > (product?.stock ?? 0) ||
+            (available.length > 1 && !chosen) ||
+            (variantStock !== null && item.qty > variantStock),
+        };
+      }),
+    // variantsFor reads variantsByProduct; include it so late variant loads re-check.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, loadedKey, idsKey, productById, variantsByProduct],
   );
 
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
@@ -257,12 +304,28 @@ export default function CartView({ dict }: { dict: Dictionary }) {
     }
   }, [items.length, lines.length]);
 
+  function maxQtyFor(
+    item: (typeof items)[number],
+    product: LineProduct | undefined,
+  ): number {
+    if (!product) return item.qty;
+    const chosen = variantsFor(product).find(
+      (variant) => variant.id === item.variantId,
+    );
+    const caps = [product.stock ?? 0];
+    if (chosen?.stock !== null && chosen?.stock !== undefined) caps.push(chosen.stock);
+    return Math.max(0, Math.min(...caps));
+  }
+
   function placeOrder() {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     startTransition(async () => {
       setError(null);
 
       if (!form.customerName.trim() || !form.phone.trim() || !form.phone.match(/^[+0-9][0-9()\s-]{5,19}$/)) {
         setError(dict.checkout.invalidDetails);
+        submittingRef.current = false;
         return;
       }
       // `cityId` is deliberately NOT required: `city` is optional in Safka's
@@ -270,6 +333,7 @@ export default function CartView({ dict }: { dict: Dictionary }) {
       // the field omitted rather than block checkout.
       if (!form.country.trim() || !form.shippingGovernorate.trim() || !form.address.trim()) {
         setError(dict.checkout.invalidDetails);
+        submittingRef.current = false;
         return;
       }
 
@@ -282,7 +346,12 @@ export default function CartView({ dict }: { dict: Dictionary }) {
         address: form.address.trim(),
         website: form.website.trim(),
         attribution: readStoredAttribution(),
-        items: items.map((item) => ({ productId: item.productId, qty: item.qty })),
+        idempotencyKey: idempotencyKey.current,
+        items: items.map((item) => ({
+          productId: item.productId,
+          qty: item.qty,
+          variantId: item.variantId ?? null,
+        })),
       };
 
       try {
@@ -301,6 +370,7 @@ export default function CartView({ dict }: { dict: Dictionary }) {
 
         if (!response.ok || !result.ok || !result.id) {
           setError(safeCustomerError(result.error, dict.checkout.genericError));
+          submittingRef.current = false;
           return;
         }
 
@@ -371,7 +441,7 @@ export default function CartView({ dict }: { dict: Dictionary }) {
                 : 0;
               return (
                 <motion.li
-                  key={item.productId}
+                  key={cartItemKey(item)}
                   layout
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -402,7 +472,7 @@ export default function CartView({ dict }: { dict: Dictionary }) {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => remove(item.productId)}
+                        onClick={() => remove(cartItemKey(item))}
                         aria-label={dict.cart.remove}
                         className="grid size-8 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                       >
@@ -417,7 +487,7 @@ export default function CartView({ dict }: { dict: Dictionary }) {
                         <div className="flex items-center">
                           <button
                             type="button"
-                            onClick={() => setQty(item.productId, item.qty - 1)}
+                            onClick={() => setQty(cartItemKey(item), item.qty - 1)}
                             disabled={item.qty <= 1}
                             aria-label={dict.cart.decrease}
                             className="grid size-8 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40"
@@ -429,9 +499,10 @@ export default function CartView({ dict }: { dict: Dictionary }) {
                           <span className="w-10 text-center text-sm font-extrabold text-navy">{item.qty}</span>
                           <button
                             type="button"
-                            onClick={() => setQty(item.productId, item.qty + 1)}
+                            onClick={() => setQty(cartItemKey(item), item.qty + 1)}
+                            disabled={item.qty >= maxQtyFor(item, product)}
                             aria-label={dict.cart.increase}
-                            className="grid size-8 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-brand hover:text-brand"
+                            className="grid size-8 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                               <path d="M12 5v14M5 12h14" />
@@ -459,9 +530,50 @@ export default function CartView({ dict }: { dict: Dictionary }) {
                       </p>
                     </div>
 
+                    {product && variantsFor(product).filter((v) => v.available).length > 1 && (
+                      <label className="mt-2 flex items-center gap-2 text-xs font-bold text-slate-700">
+                        اختر اللون أو المقاس
+                        <select
+                          value={item.variantId ?? ""}
+                          onChange={(event) => {
+                            const variant = variantsFor(product).find(
+                              (v) => v.id === event.target.value,
+                            );
+                            if (variant) {
+                              setVariant(cartItemKey(item), {
+                                id: variant.id,
+                                label: variant.label,
+                              });
+                            }
+                          }}
+                          className="h-9 rounded-full border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800"
+                        >
+                          <option value="" disabled>
+                            اختر
+                          </option>
+                          {variantsFor(product).map((variant) => (
+                            <option
+                              key={variant.id}
+                              value={variant.id}
+                              disabled={!variant.available}
+                            >
+                              {variant.label}
+                              {!variant.available ? ` — ${dict.products.notAvailable}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {isUnavailable && (
                       <p className="mt-1 text-xs font-bold text-rose-600">
-                        {!product ? dict.cart.unavailable : dict.products.notAvailable}
+                        {!product
+                          ? dict.cart.unavailable
+                          : item.qty > maxQtyFor(item, product)
+                            ? `المتاح ${maxQtyFor(item, product)} بس، قلل الكمية`
+                            : variantsFor(product).filter((v) => v.available).length > 1 &&
+                                !item.variantId
+                              ? "اختر اللون أو المقاس الأول"
+                              : dict.products.notAvailable}
                       </p>
                     )}
                   </div>

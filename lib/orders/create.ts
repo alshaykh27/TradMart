@@ -17,7 +17,8 @@ import {
   chairOfferTotal,
   isValidChairOfferQty,
 } from "./chair-offer";
-import { resolveSafkaLines } from "@/lib/safka/property";
+import { ensureProductVariants, resolveSafkaLines } from "@/lib/safka/property";
+import { parseProductVariants } from "@/lib/products/variants";
 import { resolveOrderCity } from "@/lib/safka/cities";
 import { sendSafkaOrder } from "@/lib/safka/orders";
 import { sendNewOrderTelegramAlert } from "@/lib/notify/telegram";
@@ -43,6 +44,8 @@ export { OrderValidationError } from "./lines";
 export type OrderItemInput = {
   productId: string;
   qty: number;
+  /** Customer-chosen Safka property _id; required when >1 variant ships. */
+  variantId?: string | null;
 };
 
 export type CreateOrderInput = {
@@ -67,6 +70,8 @@ export type CreateOrderInput = {
    * browser sends no price; anything else with this flag is rejected.
    */
   chairOffer?: boolean;
+  /** One key per checkout attempt; a replay returns the existing order. */
+  idempotencyKey?: string;
   /** Internal ad-source attribution (UTM/fbclid); never shown to customer. */
   attribution?: OrderAttribution;
 };
@@ -84,6 +89,8 @@ export type CreateOrderResult = {
   total: number;
   currency: "EGP";
   items: { productId: string; qty: number; price: number }[];
+  /** True when this response replays an order created by the same attempt. */
+  duplicate?: boolean;
 };
 
 /** Validation failures map to 422 in the route handler. */
@@ -132,10 +139,11 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     throw new OrderValidationError("عدد المنتجات كبير زيادة");
   }
 
-  const requested: { productId: string; qty: number }[] = input.items
+  const requested = input.items
     .map((item) => ({
       productId: String(item.productId ?? "").trim(),
       qty: Math.trunc(Number(item.qty)),
+      variantId: item.variantId?.trim() ? item.variantId.trim() : null,
     }))
     .filter((item) => item.productId.length > 0 && item.qty > 0);
 
@@ -146,22 +154,31 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     throw new OrderValidationError("الكمية كبيرة زيادة، قللها وحاول تاني");
   }
 
-  // Deduplicate (last quantity wins, like the client cart does on add).
-  const unique = new Map<string, number>();
-  for (const item of requested) {
-    unique.set(item.productId, item.qty);
-  }
-
-  const chairOfferQty = input.chairOffer ? unique.get(CHAIR_PRODUCT_ID) : undefined;
+  const chairLines = requested.filter((item) => item.productId === CHAIR_PRODUCT_ID);
+  const chairOfferQty = input.chairOffer
+    ? chairLines.reduce((sum, item) => sum + item.qty, 0)
+    : undefined;
   if (input.chairOffer) {
-    if (unique.size !== 1 || chairOfferQty === undefined || !isValidChairOfferQty(chairOfferQty)) {
+    if (
+      requested.length !== chairLines.length ||
+      chairOfferQty === undefined ||
+      !isValidChairOfferQty(chairOfferQty)
+    ) {
       throw new OrderValidationError("العرض ده مش متاح دلوقتي، راجع طلبك وحاول تاني");
     }
   }
 
-  const ids = [...unique.keys()];
+  const ids = [...new Set(requested.map((item) => item.productId))];
 
   const admin = createAdminClient();
+
+  // Idempotent replay: the same checkout attempt (double tap, retry after a
+  // lost response) returns the order it already created — no second order,
+  // no second Safka send, no second Telegram alert.
+  if (input.idempotencyKey) {
+    const existing = await findOrderByIdempotencyKey(admin, input.idempotencyKey);
+    if (existing) return existing;
+  }
 
   // The chosen id must be in the synced Safka price list; if it is not, this
   // order has no valid shipping fee and must be rejected.
@@ -218,7 +235,25 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     throw new Error("Could not load products");
   }
 
-  const { rows, subtotal } = buildOrderLines(unique, products ?? []);
+  // Authoritative variants: most products have none stored locally, so fetch
+  // from Safka (and persist) before deciding whether the customer had to
+  // choose. A selected variant missing from the stored list forces one
+  // refresh in case the sync is stale.
+  const persistVariants = async (productId: string, variants: unknown) => {
+    await admin.from("products").update({ variants: variants as never }).eq("id", productId);
+  };
+  const ensuredProducts = await Promise.all(
+    (products ?? []).map(async (product) => {
+      const selected = requested.find(
+        (item) => item.productId === product.id && item.variantId,
+      )?.variantId;
+      const stored = parseProductVariants(product.variants);
+      const stale = Boolean(selected && !stored.some((v) => v.id === selected));
+      return ensureProductVariants(product, persistVariants, stale);
+    }),
+  );
+
+  const { rows, subtotal } = buildOrderLines(requested, ensuredProducts);
 
   // Bundle offer: customer total is fixed (shipping included once), so the
   // stored subtotal is total minus this governorate's shipping fee, and the
@@ -234,7 +269,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   // the difference comes out of commission, never added to the customer.
   // (Before this, base 464 + 110 shipping charged 574 for a chair
   // advertised at 549 including shipping.)
-  const productByIdEarly = new Map((products ?? []).map((p) => [p.id, p]));
+  const productByIdEarly = new Map(ensuredProducts.map((p) => [p.id, p]));
   const foldedLines = rows.map((row) => {
     const product = productByIdEarly.get(row.product_id);
     return {
@@ -267,7 +302,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     const offerSubtotal = roundMoney(offerTotal - shippingFee);
     rows[0].price = roundMoney(offerSubtotal / chairOfferQty);
     totals = { subtotal: offerSubtotal, shippingFee, total: offerTotal };
-    const chair = (products ?? []).find((product) => product.id === CHAIR_PRODUCT_ID);
+    const chair = ensuredProducts.find((product) => product.id === CHAIR_PRODUCT_ID);
     const unitCost = Number(chair?.cost_price ?? 225);
     commissionTotal = chairOfferCommission(offerTotal, chairOfferQty, unitCost, safkaShippingFee);
   }
@@ -286,6 +321,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     total: totals.total,
     status: "pending",
     attribution: input.attribution ?? null,
+    idempotency_key: input.idempotencyKey ?? null,
+    purchase_event_id: randomUUID(),
   };
 
   let { data: created, error: orderError } = await admin
@@ -306,6 +343,12 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   }
 
   if (orderError || !created?.id) {
+    // Concurrent double-submit: the unique idempotency index rejected the
+    // second insert. Return the winner instead of erroring the customer.
+    if (input.idempotencyKey) {
+      const existing = await findOrderByIdempotencyKey(admin, input.idempotencyKey);
+      if (existing) return existing;
+    }
     throw new Error("Could not create order");
   }
 
@@ -327,12 +370,14 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   // enabling the admin's manual "إرسال إلى سافكا" button can never cause
   // automatic sends. Never fails the local order; when not allowed, the exact
   // payload that would be sent is logged (no secrets).
-  const productById = new Map((products ?? []).map((product) => [product.id, product]));
+  const productById = new Map(ensuredProducts.map((product) => [product.id, product]));
   const safkaLines: SafkaOrderLineInput[] = await resolveSafkaLines(
-    rows.map((row) => ({ product: productById.get(row.product_id), quantity: row.quantity })),
-    async (productId, variants) => {
-      await admin.from("products").update({ variants: variants as never }).eq("id", productId);
-    },
+    rows.map((row) => ({
+      product: productById.get(row.product_id),
+      quantity: row.quantity,
+      safkaPropertyId: row.safka_property_id,
+    })),
+    persistVariants,
   );
 
   let safkaAlert: "sent" | "failed" | "not_sent" = "not_sent";
@@ -417,7 +462,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
 
   return {
     orderId,
-    eventId: randomUUID(),
+    eventId: orderRow.purchase_event_id as string,
     subtotal: totals.subtotal,
     shippingFee: totals.shippingFee,
     total: totals.total,
@@ -427,5 +472,34 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       qty: row.quantity,
       price: row.price,
     })),
+  };
+}
+async function findOrderByIdempotencyKey(
+  admin: ReturnType<typeof createAdminClient>,
+  idempotencyKey: string,
+): Promise<CreateOrderResult | null> {
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, subtotal, shipping_fee, total, purchase_event_id")
+    .eq("idempotency_key", idempotencyKey)
+    .maybeSingle();
+  if (!order) return null;
+  const { data: items } = await admin
+    .from("order_items")
+    .select("product_id, quantity, price")
+    .eq("order_id", order.id);
+  return {
+    orderId: order.id,
+    eventId: order.purchase_event_id ?? order.id,
+    subtotal: Number(order.subtotal),
+    shippingFee: Number(order.shipping_fee),
+    total: Number(order.total),
+    currency: "EGP",
+    items: (items ?? []).map((item) => ({
+      productId: item.product_id ?? "",
+      qty: item.quantity,
+      price: Number(item.price),
+    })),
+    duplicate: true,
   };
 }
