@@ -21,7 +21,7 @@ export default async function AdminMarketingSettingsPage() {
   const admin = createAdminClient();
   const { data } = await admin
     .from("settings")
-    .select("meta_pixel_id, meta_capi_token, tiktok_pixel_id, tiktok_api_token")
+    .select("meta_pixel_id, meta_capi_token, meta_test_event_code, tiktok_pixel_id, tiktok_api_token")
     .eq("id", SETTINGS_ID)
     .maybeSingle();
 
@@ -47,6 +47,7 @@ export default async function AdminMarketingSettingsPage() {
           initialMetaPixelId={metaPixelId}
           initialTiktokPixelId={tiktokPixelId}
           metaTokenSaved={metaTokenSaved}
+          initialMetaTestEventCode={settings.metaTestEventCode ?? ""}
           tiktokTokenSaved={tiktokTokenSaved}
         />
       </section>

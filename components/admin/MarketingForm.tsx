@@ -24,6 +24,7 @@ type MarketingFormProps = {
   initialMetaPixelId: string;
   initialTiktokPixelId: string;
   metaTokenSaved: boolean;
+  initialMetaTestEventCode: string;
   tiktokTokenSaved: boolean;
 };
 
@@ -112,12 +113,14 @@ export default function MarketingForm({
   initialMetaPixelId,
   initialTiktokPixelId,
   metaTokenSaved,
+  initialMetaTestEventCode,
   tiktokTokenSaved,
 }: MarketingFormProps) {
   const [metaPixelId, setMetaPixelId] = useState(initialMetaPixelId);
   const [metaToken, setMetaToken] = useState("");
   const [clearMeta, setClearMeta] = useState(false);
   const [metaSaved, setMetaSaved] = useState(metaTokenSaved);
+  const [metaTestEventCode, setMetaTestEventCode] = useState(initialMetaTestEventCode);
 
   const [tiktokPixelId, setTiktokPixelId] = useState(initialTiktokPixelId);
   const [tiktokToken, setTiktokToken] = useState("");
@@ -142,6 +145,7 @@ export default function MarketingForm({
           // mean "keep", and the route relies on that to avoid wiping a token.
           ...(metaToken.trim() ? { metaCapiToken: metaToken.trim() } : {}),
           ...(clearMeta ? { clearMetaCapiToken: true } : {}),
+          metaTestEventCode: metaTestEventCode.trim(),
           tiktokPixelId: tiktokPixelId.trim(),
           ...(tiktokToken.trim() ? { tiktokApiToken: tiktokToken.trim() } : {}),
           ...(clearTiktok ? { clearTiktokApiToken: true } : {}),
@@ -150,7 +154,11 @@ export default function MarketingForm({
 
       const json = (await response.json().catch(() => ({}))) as {
         error?: string;
-        saved?: { metaPixelId: string | null; tiktokPixelId: string | null };
+        saved?: {
+          metaPixelId: string | null;
+          metaTestEventCode: string | null;
+          tiktokPixelId: string | null;
+        };
         tokens?: { metaCapiToken: boolean; tiktokApiToken: boolean };
       };
 
@@ -161,6 +169,7 @@ export default function MarketingForm({
 
       if (json.saved) {
         setMetaPixelId(json.saved.metaPixelId ?? "");
+        setMetaTestEventCode(json.saved.metaTestEventCode ?? "");
         setTiktokPixelId(json.saved.tiktokPixelId ?? "");
       }
       if (json.tokens) {
@@ -224,6 +233,32 @@ export default function MarketingForm({
           onChange={setMetaToken}
           onClearChange={setClearMeta}
         />
+
+        <div>
+          <label
+            htmlFor="meta-test-event-code"
+            className="mb-1.5 block text-sm font-semibold text-navy-soft"
+          >
+            كود Test Events (اختياري)
+          </label>
+          <div className="flex items-center gap-2 rounded-2xl border border-navy/15 px-4 py-2.5 focus-within:border-brand">
+            <input
+              id="meta-test-event-code"
+              type="text"
+              dir="ltr"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="TEST12345"
+              value={metaTestEventCode}
+              onChange={(event) => setMetaTestEventCode(event.target.value)}
+              className={`${FIELD_CLASS} text-start`}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-navy-soft">
+            للاختبار فقط من Events Manager › Test Events. امسحه بعد الاختبار عشان
+            الأحداث الحقيقية ما تروحش لبيئة الاختبار.
+          </p>
+        </div>
       </fieldset>
 
       <fieldset className="space-y-4 rounded-2xl border border-navy/10 p-4">

@@ -74,6 +74,7 @@ export async function sendServerMarketingEvent(
           numItems: event.numItems,
           contentIds: event.contentIds,
           userData: event.userData,
+          testEventCode: settings.metaTestEventCode,
         }),
       ),
     );

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { SETTINGS_ID } from "@/lib/settings";
 import {
   buildPublicConfig,
+  cleanMetaTestEventCode,
   normaliseMarketingSettings,
   resolvePlatforms,
   type MarketingPlatforms,
@@ -23,7 +24,8 @@ import {
  * Only `getPublicMarketingConfig()` — the two Pixel IDs — crosses that line.
  */
 
-const COLUMNS = "meta_pixel_id, meta_capi_token, tiktok_pixel_id, tiktok_api_token";
+const COLUMNS =
+  "meta_pixel_id, meta_capi_token, meta_test_event_code, tiktok_pixel_id, tiktok_api_token";
 
 /** Full settings including both access tokens. Server-only callers only. */
 export async function getMarketingSettings(): Promise<MarketingSettings> {
@@ -39,7 +41,15 @@ export async function getMarketingSettings(): Promise<MarketingSettings> {
     throw new Error("Could not load marketing settings");
   }
 
-  return normaliseMarketingSettings(data);
+  const settings = normaliseMarketingSettings(data);
+  // Env fallback lets Test Events be enabled without a DB write; the admin
+  // setting wins when both are present. Server-only either way.
+  if (!settings.metaTestEventCode) {
+    settings.metaTestEventCode = cleanMetaTestEventCode(
+      process.env.META_TEST_EVENT_CODE,
+    );
+  }
+  return settings;
 }
 
 /** Cache tag invalidated by PATCH /api/admin/settings after a save. */

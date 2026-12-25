@@ -18,6 +18,8 @@ export const MARKETING_CURRENCY = "EGP";
 export type MarketingSettings = {
   metaPixelId: string | null;
   metaCapiToken: string | null;
+  /** Meta Test Events code (server-only); null in normal operation. */
+  metaTestEventCode: string | null;
   tiktokPixelId: string | null;
   tiktokApiToken: string | null;
 };
@@ -69,6 +71,14 @@ const MAX_TOKEN_LENGTH = 512;
 const META_PIXEL_ID_PATTERN = /^[0-9]{6,20}$/;
 /** TikTok Pixel IDs look like `C9DQ0U05C8U8A8A8Q`. */
 const TIKTOK_PIXEL_ID_PATTERN = /^[A-Za-z0-9_-]{6,32}$/;
+/** Meta Test Events codes look like TEST12345. */
+const META_TEST_EVENT_CODE_PATTERN = /^TEST[0-9]{4,10}$/;
+
+export function cleanMetaTestEventCode(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().toUpperCase();
+  return META_TEST_EVENT_CODE_PATTERN.test(trimmed) ? trimmed : null;
+}
 
 /**
  * Normalises a submitted Pixel ID. Returns null for anything blank or
@@ -108,6 +118,7 @@ export function isValidAccessToken(value: unknown): value is string {
 export function normaliseMarketingSettings(row: {
   meta_pixel_id?: string | null;
   meta_capi_token?: string | null;
+  meta_test_event_code?: string | null;
   tiktok_pixel_id?: string | null;
   tiktok_api_token?: string | null;
 } | null | undefined): MarketingSettings {
@@ -118,6 +129,7 @@ export function normaliseMarketingSettings(row: {
     metaCapiToken: isValidAccessToken(row?.meta_capi_token)
       ? row!.meta_capi_token!.trim()
       : null,
+    metaTestEventCode: cleanMetaTestEventCode(row?.meta_test_event_code),
     tiktokPixelId: isValidTikTokPixelId(row?.tiktok_pixel_id)
       ? row!.tiktok_pixel_id!.trim()
       : null,

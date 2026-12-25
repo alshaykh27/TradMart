@@ -27,6 +27,7 @@ import {
 const OFF: MarketingSettings = {
   metaPixelId: null,
   metaCapiToken: null,
+  metaTestEventCode: null,
   tiktokPixelId: null,
   tiktokApiToken: null,
 };
@@ -99,6 +100,7 @@ describe("buildPublicConfig", () => {
     const publicConfig = buildPublicConfig({
       metaPixelId: "123456789012345",
       metaCapiToken: "META-SECRET",
+      metaTestEventCode: "TEST12345",
       tiktokPixelId: "C9DQ0U05C8U8A8A8Q",
       tiktokApiToken: "TIKTOK-SECRET",
     });
@@ -122,6 +124,7 @@ describe("resolvePlatforms", () => {
     const platforms = resolvePlatforms({
       metaPixelId: "123456789012345",
       metaCapiToken: null,
+      metaTestEventCode: null,
       tiktokPixelId: null,
       tiktokApiToken: "leaked-token-without-a-pixel-id",
     });
@@ -135,6 +138,7 @@ describe("resolvePlatforms", () => {
     const platforms = resolvePlatforms({
       metaPixelId: "123456789012345",
       metaCapiToken: "a",
+      metaTestEventCode: null,
       tiktokPixelId: "C9DQ0U05C8U8A8A8Q",
       tiktokApiToken: "b",
     });
@@ -585,5 +589,39 @@ describe("migration", () => {
       "settings must stay unreachable from the browser key",
     );
     assert.equal(/create policy/i.test(migration), false);
+  });
+});
+
+describe("Meta test_event_code", () => {
+  it("is top-level on the CAPI payload only when configured", () => {
+    const withCode = buildMetaCapiPayload({
+      eventName: "Purchase",
+      eventId: "evt-test",
+      eventTime: 1700000000,
+      value: 549,
+      testEventCode: "TEST23096",
+    });
+    assert.equal(withCode.test_event_code, "TEST23096");
+    const event = (withCode.data as Record<string, unknown>[])[0];
+    assert.equal((event.custom_data as Record<string, unknown>).value, 549);
+
+    const without = buildMetaCapiPayload({
+      eventName: "Purchase",
+      eventId: "evt-test",
+      eventTime: 1700000000,
+      value: 999,
+    });
+    assert.equal("test_event_code" in without, false);
+  });
+
+  it("normalises only TEST-prefixed codes from settings", () => {
+    assert.equal(
+      normaliseMarketingSettings({ meta_test_event_code: " test23096 " }).metaTestEventCode,
+      "TEST23096",
+    );
+    assert.equal(
+      normaliseMarketingSettings({ meta_test_event_code: "bogus" }).metaTestEventCode,
+      null,
+    );
   });
 });

@@ -32,7 +32,7 @@ export default async function AdminOrderDetailPage({
   const { data: order, error } = await admin
     .from("orders")
     .select(
-      "id, customer_name, phone, country, city, governorate, shipping_governorate, address, subtotal, shipping_fee, total, status, safka_order_id, created_at, updated_at, attribution",
+      "id, customer_name, phone, country, city, governorate, shipping_governorate, address, subtotal, shipping_fee, total, status, safka_order_id, safka_send_status, safka_send_error, created_at, updated_at, attribution",
     )
     .eq("id", id)
     .maybeSingle();
@@ -216,12 +216,12 @@ export default async function AdminOrderDetailPage({
 
         {canSendSafka ? (
           <section className="space-y-3">
-            <SendToSafka orderId={order.id} currentSafkaId={order.safka_order_id} />
+            <SendToSafka orderId={order.id} currentSafkaId={order.safka_order_id} sendStatus={order.safka_send_status} sendError={order.safka_send_error} />
           </section>
         ) : (
           <section className="rounded-3xl border border-dashed border-navy/20 bg-white/60 p-5 text-sm text-navy-soft">
             إرسال سافكا غير مُفعَّل حاليًا (SAFKA_ORDERS_ENABLED غير مضبوط على
-            true). لن يظهر زر الإرسال حتى يُفعَّل — ولا يُرسل أي طلب تلقائيًا.
+            true). لن يظهر زر الإرسال حتى يُفعَّل.
           </section>
         )}
       </div>
