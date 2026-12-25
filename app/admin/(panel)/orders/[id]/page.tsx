@@ -41,7 +41,7 @@ export default async function AdminOrderDetailPage({
 
   const { data: items } = await admin
     .from("order_items")
-    .select("id, product_id, quantity, price")
+    .select("id, product_id, quantity, price, variant_label")
     .eq("order_id", id)
     .order("id");
 
@@ -197,7 +197,7 @@ export default async function AdminOrderDetailPage({
                   {nameById.get(item.product_id ?? "") ?? "منتج غير متاح"}
                 </p>
                 <p className="text-xs text-navy-soft">
-                  السعر: {money(item.price)} ج.م · الكمية: {item.quantity}
+                  السعر: {money(item.price)} ج.م · الكمية: {item.quantity}{item.variant_label ? ` · الاختيار: ${item.variant_label}` : ""}
                 </p>
               </div>
               <p className="font-bold text-navy">

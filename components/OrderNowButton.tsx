@@ -14,6 +14,8 @@ export default function OrderNowButton({
   mode = "buy",
   productName,
   price,
+  selectedVariant = null,
+  disabled = false,
 }: {
   productId: string;
   dict: Dictionary;
@@ -32,6 +34,8 @@ export default function OrderNowButton({
    */
   productName?: string;
   price?: number;
+  selectedVariant?: { id: string; label: string } | null;
+  disabled?: boolean;
 }) {
   const { add } = useCart();
   const router = useRouter();
@@ -39,7 +43,7 @@ export default function OrderNowButton({
   const isBuy = mode === "buy";
 
   function handleClick() {
-    add(productId, 1);
+    add(productId, 1, selectedVariant);
     trackMarketingEvent("AddToCart", {
       contentIds: [productId],
       contentNames: productName ? [productName] : null,
@@ -54,9 +58,10 @@ export default function OrderNowButton({
   return (
     <motion.button
       type="button"
+      disabled={disabled}
       whileTap={{ scale: 0.97 }}
       onClick={handleClick}
-      className={
+      className={`${disabled ? "cursor-not-allowed opacity-50 " : ""}${
         variant === "primary"
           ? `inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5 active:scale-[0.98] ${
               full ? "w-full" : ""
@@ -64,7 +69,7 @@ export default function OrderNowButton({
           : `inline-flex h-12 items-center justify-center gap-2 rounded-full border border-navy/15 bg-white px-7 text-base font-bold text-navy transition-colors hover:border-navy ${
               full ? "w-full" : ""
             }`
-      }
+      }`}
     >
       {isBuy ? dict.products.orderNow : dict.products.addToCart}
     </motion.button>

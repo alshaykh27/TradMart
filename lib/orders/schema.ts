@@ -64,6 +64,10 @@ export const orderRequestSchema = z.object({
       z.object({
         productId: z.string().uuid(),
         qty: z.coerce.number().int().min(1).max(MAX_QTY),
+        // Safka property _id chosen by the customer when the product has
+        // more than one available variant. Validated server-side against
+        // the product's authoritative variants, never trusted as-is.
+        variantId: z.string().trim().max(120).optional().nullable(),
       }),
     )
     .min(1, "اختر منتج الأول علشان تكمل الطلب")
@@ -71,6 +75,10 @@ export const orderRequestSchema = z.object({
   // Landing-page bundle offer marker. Carries NO price: the server
   // validates it is exactly the chair product and prices the offer itself.
   offer: z.literal("chair").optional(),
+  // One key per checkout attempt: a double tap / retry of the SAME attempt
+  // returns the already-created order instead of creating a second one.
+  // A new intentional order uses a fresh key.
+  idempotencyKey: z.string().uuid().optional(),
   // Internal source attribution (UTM/fbclid from the ad link). Optional and
   // sanitised; a malformed value is dropped, never a checkout error.
   attribution: z

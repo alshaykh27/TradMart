@@ -8,17 +8,25 @@ import {
   type ReactNode,
 } from "react";
 
-type CartItem = {
+export type CartItem = {
   productId: string;
   qty: number;
+  /** Safka property _id chosen by the customer, when the product has variants. */
+  variantId?: string | null;
+  variantLabel?: string | null;
 };
+
+export function cartItemKey(item: Pick<CartItem, "productId" | "variantId">): string {
+  return `${item.productId}:${item.variantId ?? ""}`;
+}
 
 type CartContextValue = {
   items: CartItem[];
   count: number;
-  add: (productId: string, qty?: number) => void;
-  setQty: (productId: string, qty: number) => void;
-  remove: (productId: string) => void;
+  add: (productId: string, qty?: number, variant?: { id: string; label: string } | null) => void;
+  setQty: (key: string, qty: number) => void;
+  remove: (key: string) => void;
+  setVariant: (key: string, variant: { id: string; label: string }) => void;
   reset: () => void;
 };
 
@@ -96,27 +104,55 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       items,
       count: items.reduce((sum, item) => sum + item.qty, 0),
-      add: (productId: string, qty = 1) => {
+      add: (productId: string, qty = 1, variant = null) => {
+        const key = cartItemKey({ productId, variantId: variant?.id ?? null });
         applyUpdate((prev) => {
-          const found = prev.find((item) => item.productId === productId);
+          const found = prev.find((item) => cartItemKey(item) === key);
           if (found) {
             return prev.map((item) =>
-              item.productId === productId ? { ...item, qty: item.qty + qty } : item,
+              cartItemKey(item) === key ? { ...item, qty: item.qty + qty } : item,
             );
           }
-          return [...prev, { productId, qty }];
+          return [
+            ...prev,
+            { productId, qty, variantId: variant?.id ?? null, variantLabel: variant?.label ?? null },
+          ];
         });
       },
-      setQty: (productId: string, qty: number) => {
+      setQty: (key: string, qty: number) => {
         applyUpdate((prev) => {
-          if (qty <= 0) return prev.filter((item) => item.productId !== productId);
+          if (qty <= 0) return prev.filter((item) => cartItemKey(item) !== key);
           return prev.map((item) =>
-            item.productId === productId ? { ...item, qty } : item,
+            cartItemKey(item) === key ? { ...item, qty } : item,
           );
         });
       },
-      remove: (productId: string) => {
-        applyUpdate((prev) => prev.filter((item) => item.productId !== productId));
+      remove: (key: string) => {
+        applyUpdate((prev) => prev.filter((item) => cartItemKey(item) !== key));
+      },
+      setVariant: (key: string, variant: { id: string; label: string }) => {
+        applyUpdate((prev) => {
+          const current = prev.find((item) => cartItemKey(item) === key);
+          if (!current) return prev;
+          const nextKey = cartItemKey({ productId: current.productId, variantId: variant.id });
+          const clash = prev.find(
+            (item) => cartItemKey(item) === nextKey && cartItemKey(item) !== key,
+          );
+          if (clash) {
+            return prev
+              .filter((item) => cartItemKey(item) !== key)
+              .map((item) =>
+                cartItemKey(item) === nextKey
+                  ? { ...item, qty: item.qty + current.qty }
+                  : item,
+              );
+          }
+          return prev.map((item) =>
+            cartItemKey(item) === key
+              ? { ...item, variantId: variant.id, variantLabel: variant.label }
+              : item,
+          );
+        });
       },
       reset: () => applyUpdate(() => EMPTY),
     }),

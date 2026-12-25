@@ -16,7 +16,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ProductCard from "@/components/ProductCard";
 import ProductGallery from "@/components/ProductGallery";
-import OrderNowButton from "@/components/OrderNowButton";
+import ProductPurchase from "@/components/ProductPurchase";
 import TrackViewContent from "@/components/marketing/TrackViewContent";
 import { createPublicClient } from "@/lib/supabase/public";
 import { sanitizeHtmlDescription } from "@/lib/sanitize";
@@ -25,12 +25,6 @@ import { withFoldFallback } from "@/lib/products/fold-columns";
 import { defaultLocale, getDictionary } from "@/i18n";
 
 type ProductPageProps = PageProps<"/products/[id]">;
-
-type VariantLike = {
-  key?: string | null;
-  value?: number | null;
-  is_available?: boolean;
-};
 
 function daysSince(iso: string | null | undefined): number {
   if (!iso) return Number.MAX_SAFE_INTEGER;
@@ -117,11 +111,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
       )
     : [];
   if (galleryImages.length === 0 && product.image_url) galleryImages.push(product.image_url);
-
-  const variants =
-    Array.isArray(product.variants) && product.variants.length > 0
-      ? (product.variants as unknown as VariantLike[])
-      : [];
 
   const { data: relatedData } = await withFoldFallback(
     () =>
@@ -210,25 +199,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 )}
               </div>
 
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <OrderNowButton
-                  productId={product.id}
-                  dict={dict}
-                  mode="buy"
-                  full={false}
-                  productName={product.name}
-                  price={displayPrice}
-                />
-                <OrderNowButton
-                  productId={product.id}
-                  dict={dict}
-                  mode="add"
-                  variant="ghost"
-                  full={false}
-                  productName={product.name}
-                  price={displayPrice}
-                />
-              </div>
+              <ProductPurchase
+                productId={product.id}
+                productName={product.name}
+                price={displayPrice}
+                formattedPrice={formattedPrice}
+                stock={product.stock ?? 0}
+                initialVariants={product.variants}
+                dict={dict}
+              />
 
               <div className="mt-8 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft">
                 <h2 className="text-lg font-extrabold text-navy">
@@ -275,32 +254,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 </ul>
               </div>
 
-              {variants.length > 0 && (
-                <div className="mt-8">
-                  <h2 className="text-lg font-extrabold text-navy">{dict.products.variants}</h2>
-                  <ul className="mt-3 flex flex-col gap-2">
-                    {variants.map((variant, index) => (
-                      <li
-                        key={variant.key ?? index}
-                        className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3"
-                      >
-                        <span className="text-sm font-semibold text-slate-800">
-                          {variant.key ?? "—"}
-                        </span>
-                        <span
-                          className={`text-sm font-bold ${
-                            variant.is_available === false ? "text-rose-600" : "text-success"
-                          }`}
-                        >
-                          {variant.is_available === false
-                            ? dict.products.notAvailable
-                            : dict.products.available}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
           </article>
 
@@ -340,28 +293,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </section>
         )}
       </main>
-
-      {/* Sticky mobile buy bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 shadow-soft backdrop-blur lg:hidden">
-        <div className="mx-auto flex max-w-6xl items-center gap-3">
-          <p className="whitespace-nowrap text-lg font-extrabold text-brand">
-            {formattedPrice}
-            <span className="ms-1.5 text-xs font-medium text-slate-500">
-              {dict.products.currency}
-            </span>
-          </p>
-          <div className="flex-1">
-            <OrderNowButton
-              productId={product.id}
-              dict={dict}
-              mode="buy"
-              full
-              productName={product.name}
-              price={displayPrice}
-            />
-          </div>
-        </div>
-      </div>
 
       <Footer dict={dict} />
     </>

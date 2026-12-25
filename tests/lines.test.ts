@@ -27,8 +27,8 @@ describe("buildOrderLines", () => {
     const { rows, subtotal } = buildOrderLines(requested, products);
 
     assert.deepEqual(rows, [
-      { product_id: "p1", quantity: 2, price: 120 },
-      { product_id: "p2", quantity: 3, price: 30.5 },
+      { product_id: "p1", quantity: 2, price: 120, safka_property_id: null, variant_label: null },
+      { product_id: "p2", quantity: 3, price: 30.5, safka_property_id: null, variant_label: null },
     ]);
     assert.equal(subtotal, 331.5);
   });

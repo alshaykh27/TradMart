@@ -4,6 +4,7 @@ import { isAdmin } from "@/lib/admin/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SETTINGS_ID, SOCIAL_SETTINGS_TAG } from "@/lib/settings";
 import { PUBLIC_MARKETING_CONFIG_TAG } from "@/lib/marketing/settings";
+import { validateMetaCapiToken } from "@/lib/marketing/validate-token";
 import type { TablesUpdate } from "@/types/database";
 import {
   isMissingFoldColumns,
@@ -147,6 +148,29 @@ export async function PATCH(request: Request) {
         { ok: false, error: "رمز الوصول غير صالح" },
         { status: 422 },
       );
+    }
+    // Verify against Meta before saving: a truncated token previously saved
+    // as "محفوظ" and every server Purchase failed code=190 malformed.
+    const pixelIdForToken =
+      update.meta_pixel_id ??
+      (await createAdminClient()
+        .from("settings")
+        .select("meta_pixel_id")
+        .eq("id", SETTINGS_ID)
+        .maybeSingle()).data?.meta_pixel_id ??
+      null;
+    if (pixelIdForToken && isValidMetaPixelId(pixelIdForToken)) {
+      const check = await validateMetaCapiToken(pixelIdForToken, token);
+      if (!check.ok && check.definite) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "ميتا رفضت رمز الوصول — غالبًا ناقص أو منسوخ غلط. ولّد رمز جديد وانسخه كاملًا وحاول تاني",
+          },
+          { status: 422 },
+        );
+      }
     }
     update.meta_capi_token = token;
   }

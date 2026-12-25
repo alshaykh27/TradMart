@@ -210,6 +210,8 @@ export type Database = {
           created_at: string;
           updated_at: string;
           attribution: Json | null;
+          idempotency_key: string | null;
+          purchase_event_id: string | null;
         };
         Insert: {
           id?: string;
@@ -232,6 +234,8 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           attribution?: Json | null;
+          idempotency_key?: string | null;
+          purchase_event_id?: string | null;
         };
         Update: {
           id?: string;
@@ -254,6 +258,8 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           attribution?: Json | null;
+          idempotency_key?: string | null;
+          purchase_event_id?: string | null;
         };
         Relationships: [];
       };
@@ -264,6 +270,8 @@ export type Database = {
           product_id: string | null;
           quantity: number;
           price: number;
+          safka_property_id: string | null;
+          variant_label: string | null;
         };
         Insert: {
           id?: string;
@@ -271,6 +279,8 @@ export type Database = {
           product_id?: string | null;
           quantity: number;
           price: number;
+          safka_property_id?: string | null;
+          variant_label?: string | null;
         };
         Update: {
           id?: string;
@@ -278,6 +288,8 @@ export type Database = {
           product_id?: string | null;
           quantity?: number;
           price?: number;
+          safka_property_id?: string | null;
+          variant_label?: string | null;
         };
         Relationships: [];
       };
