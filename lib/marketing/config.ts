@@ -65,7 +65,7 @@ export type CommerceEventInput = {
 // --- validation ------------------------------------------------------------
 
 const MAX_PIXEL_ID_LENGTH = 64;
-const MAX_TOKEN_LENGTH = 512;
+const MAX_TOKEN_LENGTH = 2048;
 
 /** Meta Pixel IDs are purely numeric. */
 const META_PIXEL_ID_PATTERN = /^[0-9]{6,20}$/;
@@ -276,9 +276,14 @@ export function tiktokEventName(event: StandardEvent): StandardEvent | "Complete
  * strings never leave the process.
  */
 export function normalisePhoneForHash(phone: string): string {
-  const trimmed = phone.trim();
-  const digits = trimmed.replace(/[^0-9]/g, "");
-  return trimmed.startsWith("+") && digits ? `+${digits}` : digits;
+  // Meta requires digits only, including the country code and with no leading
+  // zero or plus sign. Orders are Egyptian mobiles stored as 01xxxxxxxxx, so
+  // map that local form (and +20 / 0020 variants) to 201xxxxxxxxx before
+  // hashing; hashing the local form produces a hash Meta can never match.
+  let digits = phone.replace(/[^0-9]/g, "");
+  if (digits.startsWith("0020")) digits = digits.slice(2);
+  if (/^01[0125][0-9]{8}$/.test(digits)) digits = `20${digits.slice(1)}`;
+  return digits.replace(/^0+/, "");
 }
 
 export function normaliseNameForHash(name: string): { fn: string; ln: string } {
