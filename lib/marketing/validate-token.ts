@@ -1,4 +1,8 @@
 import "server-only";
+import {
+  classifyMetaCapiProbe,
+  type MetaCapiTokenCheck,
+} from "./token-validation.ts";
 
 /**
  * Verifies a Meta CAPI access token against the dataset before it is saved.
@@ -7,36 +11,38 @@ import "server-only";
  * (field showed "محفوظ") and every server Purchase then failed with Meta
  * HTTP 400 code=190 "Malformed access token", invisible to the merchant.
  *
- * Only a definite Meta rejection blocks the save; a network failure allows
- * it (the merchant may be saving during a Meta outage) and is logged.
+ * The probe posts an empty payload to the events endpoint itself, sending no
+ * event. Reading the dataset object instead would reject every genuine
+ * Events Manager token: those system-user tokens may send events but cannot
+ * read pixel metadata ("(#100) Missing Permission").
+ *
+ * Only a definite Meta rejection (invalid token, or no permission for this
+ * dataset) blocks the save; an inconclusive reply or network failure allows
+ * it and is logged with Meta's sanitised code/message, never the token.
  */
 export async function validateMetaCapiToken(
   pixelId: string,
   token: string,
-): Promise<{ ok: boolean; definite: boolean; detail?: string }> {
+): Promise<MetaCapiTokenCheck> {
   try {
     const url =
       `https://graph.facebook.com/v21.0/${encodeURIComponent(pixelId)}` +
-      `?fields=id&access_token=${encodeURIComponent(token)}`;
+      `/events?access_token=${encodeURIComponent(token)}`;
     const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: [] }),
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
     });
-    if (response.ok) return { ok: true, definite: true };
     const body = await response.text().catch(() => "");
-    let code: number | undefined;
-    try {
-      code = (JSON.parse(body) as { error?: { code?: number } }).error?.code;
-    } catch {
-      // non-JSON error body: treat as definite only on 400/401/403
+    const check = classifyMetaCapiProbe(response.status, body);
+    if (!check.ok) {
+      console.error(
+        `[marketing] CAPI token validation ${check.definite ? "rejected" : "inconclusive"}: ${check.detail ?? "no detail"}`,
+      );
     }
-    const definite =
-      code === 190 || response.status === 400 || response.status === 401 || response.status === 403;
-    return {
-      ok: false,
-      definite,
-      detail: `HTTP ${response.status}${code ? ` code=${code}` : ""}`,
-    };
+    return check;
   } catch (error) {
     console.error(
       "[marketing] CAPI token validation unreachable:",
