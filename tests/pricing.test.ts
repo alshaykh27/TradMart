@@ -55,18 +55,18 @@ describe("computeOrderTotals", () => {
 });
 
 describe("computeFoldedOrderTotals (free-shipping carts)", () => {
-  it("chair advertised 499 stays 499 in a 110-shipping governorate", () => {
-    // Base 414 (cost 225 + commission 189) + fold 85 = 499 displayed.
+  it("chair advertised 549 stays 549 in a 110-shipping governorate", () => {
+    // Base 464 (cost 225 + commission 239) + fold 85 = 549 displayed.
     assert.deepEqual(
-      computeFoldedOrderTotals([{ price: 414, fold: 85, qty: 1 }], 110),
-      { subtotal: 389, shippingFee: 110, total: 499 },
+      computeFoldedOrderTotals([{ price: 464, fold: 85, qty: 1 }], 110),
+      { subtotal: 439, shippingFee: 110, total: 549 },
     );
   });
 
-  it("chair advertised 499 stays 499 in Cairo (85 shipping)", () => {
+  it("chair advertised 549 stays 549 in Cairo (85 shipping)", () => {
     assert.deepEqual(
-      computeFoldedOrderTotals([{ price: 414, fold: 85, qty: 1 }], 85),
-      { subtotal: 414, shippingFee: 85, total: 499 },
+      computeFoldedOrderTotals([{ price: 464, fold: 85, qty: 1 }], 85),
+      { subtotal: 464, shippingFee: 85, total: 549 },
     );
   });
 
@@ -74,19 +74,19 @@ describe("computeFoldedOrderTotals (free-shipping carts)", () => {
     assert.deepEqual(
       computeFoldedOrderTotals(
         [
-          { price: 414, fold: 85, qty: 2 },
+          { price: 464, fold: 85, qty: 2 },
           { price: 300, fold: 90, qty: 1 },
         ],
         95,
       ),
-      { subtotal: 1293, shippingFee: 95, total: 1388 },
+      { subtotal: 1393, shippingFee: 95, total: 1488 },
     );
   });
 });
 
 describe("foldedOrderCommission", () => {
   it("far governorate difference comes out of commission, not the customer", () => {
-    assert.equal(foldedOrderCommission(499, 225, 110), 164);
-    assert.equal(foldedOrderCommission(499, 225, 85), 189);
+    assert.equal(foldedOrderCommission(549, 225, 110), 214);
+    assert.equal(foldedOrderCommission(549, 225, 85), 239);
   });
 });

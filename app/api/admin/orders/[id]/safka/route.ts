@@ -156,7 +156,7 @@ export async function POST(
     // Free-shipping (folded) order: customer total is fixed at the
     // advertised price, so commission is total - cost - real shipping.
     // Per-unit commission x qty would overstate it for far governorates
-    // (e.g. chair 499 total, 110 shipping: 164, not 189).
+    // (e.g. chair 549 total, 110 shipping: 214, not 239).
     const { data: governorateRow } = await admin
       .from("governorate_pricing")
       .select("safka_shipping_fee")

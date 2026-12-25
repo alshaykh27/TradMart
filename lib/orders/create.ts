@@ -63,7 +63,7 @@ export type CreateOrderInput = {
   items: OrderItemInput[];
   /**
    * /lp/chair bundle offer: exactly the chair product, priced server-side
-   * (1 = 499, 2 = 899, 3 = 1,299, each extra +400, shipping included once). The
+   * (1 = 549, 2 = 999, 3 = 1,299, each extra +300, shipping included once). The
    * browser sends no price; anything else with this flag is rejected.
    */
   chairOffer?: boolean;
@@ -232,8 +232,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   // شايفه هو اللي هتدفعه"). Charge exactly the displayed total even when
   // this governorate's real Safka fee (85-110) exceeds the folded amount;
   // the difference comes out of commission, never added to the customer.
-  // (Before this, base 414 + 110 shipping charged 524 for a chair
-  // advertised at 499 including shipping.)
+  // (Before this, base 464 + 110 shipping charged 574 for a chair
+  // advertised at 549 including shipping.)
   const productByIdEarly = new Map((products ?? []).map((p) => [p.id, p]));
   const foldedLines = rows.map((row) => {
     const product = productByIdEarly.get(row.product_id);

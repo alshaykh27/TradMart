@@ -4,30 +4,32 @@
  * Pure money math, shared by the order form (display only) and the server
  * order writer (the authority — the browser never sends a price).
  *
- * Offer, shipping included, one shipment (prices set 2026-12-23):
- *   1 chair  = 499 EGP
- *   2 chairs = 899 EGP (bundle discount, not 2 x 499)
- *   3 chairs = 1,299 EGP
- *   each extra chair beyond 2 = +400 EGP
+ * Offer, shipping included, one shipment (prices set 2026-12-25):
+ *   1 chair  = 549 EGP
+ *   2 chairs = 999 EGP (bundle discount, not 2 x 549)
+ *   3 chairs = 1,299 EGP (unchanged)
+ *   each extra chair beyond 2 = +300 EGP, so 3 chairs stay 1,299
  *
  * Safka commission for an offer order is NOT per-unit commission x qty:
  *   commission = total collected - (unit cost x qty) - Safka shipping (once)
- * e.g. Cairo (85 shipping): 1 chair 499-225-85 = 189,
- * 2 chairs 899-225x2-85 = 364, 3 chairs 1299-225x3-85 = 539.
+ * e.g. Cairo (85 shipping): 1 chair 549-225-85 = 239,
+ * 2 chairs 999-225x2-85 = 464, 3 chairs 1299-225x3-85 = 539.
  */
 
 export const CHAIR_PRODUCT_ID = "1789060a-89e4-4d87-8c89-32ba0412579a";
 export const CHAIR_OFFER_MAX_QTY = 10;
-export const CHAIR_SINGLE_TOTAL = 499;
-export const CHAIR_TWO_TOTAL = 899;
-export const CHAIR_EXTRA_UNIT = 400;
+export const CHAIR_SINGLE_TOTAL = 549;
+export const CHAIR_TWO_TOTAL = 999;
+export const CHAIR_EXTRA_UNIT = 300;
 
-/** Pre-2026-12-23 offer totals, kept so stored orders at the old price
- * (1 = 549, 2 = 999, each extra +450) are still recognised as offer
- * orders when forwarded to Safka from admin. */
-const LEGACY_SINGLE_TOTAL = 549;
-const LEGACY_TWO_TOTAL = 999;
-const LEGACY_EXTRA_UNIT = 450;
+/** Earlier offer totals, kept so stored orders at those prices are still
+ * recognised as offer orders when forwarded to Safka from admin:
+ * 2026-12-23 to 2026-12-25: 1 = 499, 2 = 899, each extra +400.
+ * Before 2026-12-23: 1 = 549, 2 = 999, each extra +450. */
+const LEGACY_OFFERS = [
+  { single: 499, two: 899, extra: 400 },
+  { single: 549, two: 999, extra: 450 },
+] as const;
 
 function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -70,10 +72,13 @@ export function chairOfferCommission(
 }
 
 /** True when a stored order total matches the offer for its quantity,
- * at either the current or the legacy (pre-2026-12-23) price. */
+ * at either the current or an earlier price. */
 export function isChairOfferOrder(total: number, qty: number): boolean {
   if (!isValidChairOfferQty(qty)) return false;
-  const legacyTotal =
-    qty === 1 ? LEGACY_SINGLE_TOTAL : LEGACY_TWO_TOTAL + (qty - 2) * LEGACY_EXTRA_UNIT;
-  return round2(total) === chairOfferTotal(qty) || round2(total) === legacyTotal;
+  if (round2(total) === chairOfferTotal(qty)) return true;
+  return LEGACY_OFFERS.some((offer) => {
+    const legacyTotal =
+      qty === 1 ? offer.single : offer.two + (qty - 2) * offer.extra;
+    return round2(total) === legacyTotal;
+  });
 }
