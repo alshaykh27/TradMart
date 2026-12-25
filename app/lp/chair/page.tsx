@@ -53,7 +53,7 @@ export default async function ChairLandingPage() {
   if (error || !product) notFound();
 
   const folded = shippingFoldApplied(product.shipping_included, product.shipping_fold);
-  // Landing-page offer price (499, shipping included) is set in
+  // Landing-page offer price (549, shipping included) is set in
   // lib/orders/chair-offer.ts and charged server-side; the catalog
   // product price does not drive this page.
   const displayPrice = CHAIR_SINGLE_TOTAL;
