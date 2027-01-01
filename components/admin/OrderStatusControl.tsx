@@ -72,9 +72,11 @@ export default function OrderStatusControl({
           );
         })}
       </div>
-      {status === "cancelled" ? (
+      {status === "cancelled" || status === "returned" ? (
         <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          هذا الطلب ملغٍ — لا يمكن تغيير الحالة. لإلغاء التراجع استخدم حذف الطلب.
+          {status === "returned"
+            ? "هذا الطلب مرتجع حسب حالة صفقة."
+            : "هذا الطلب ملغٍ — لا يمكن تغيير الحالة. لإلغاء التراجع استخدم حذف الطلب."}
         </p>
       ) : null}
       {message ? (

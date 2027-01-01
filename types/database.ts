@@ -195,6 +195,9 @@ export type Database = {
           safka_send_status: string | null;
           safka_send_error: string | null;
           safka_send_attempted_at: string | null;
+          safka_status: string | null;
+          safka_status_updated_at: string | null;
+          safka_commission: number | null;
           customer_name: string;
           phone: string;
           country: string;
@@ -219,6 +222,9 @@ export type Database = {
           safka_send_status?: string | null;
           safka_send_error?: string | null;
           safka_send_attempted_at?: string | null;
+          safka_status?: string | null;
+          safka_status_updated_at?: string | null;
+          safka_commission?: number | null;
           customer_name: string;
           phone: string;
           country: string;
@@ -243,6 +249,9 @@ export type Database = {
           safka_send_status?: string | null;
           safka_send_error?: string | null;
           safka_send_attempted_at?: string | null;
+          safka_status?: string | null;
+          safka_status_updated_at?: string | null;
+          safka_commission?: number | null;
           customer_name?: string;
           phone?: string;
           country?: string;

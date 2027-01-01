@@ -18,6 +18,7 @@ export const ORDER_STATUSES = [
   "shipped",
   "delivered",
   "cancelled",
+  "returned",
 ] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -38,6 +39,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   shipped: "تم الشحن",
   delivered: "تم التسليم",
   cancelled: "ملغي",
+  returned: "مرتجع",
 };
 
 /** Short customer-facing hint per status, shown under the stepper. */
@@ -47,6 +49,7 @@ export const ORDER_STATUS_HINTS: Record<OrderStatus, string> = {
   shipped: "طلبك في الطريق إليك.",
   delivered: "تم تسليم الطلب. شكرًا لثقتك.",
   cancelled: "تم إلغاء هذا الطلب.",
+  returned: "تم إرجاع هذا الطلب.",
 };
 
 export const ORDER_STATUS_BADGES: Record<OrderStatus, string> = {
@@ -55,6 +58,7 @@ export const ORDER_STATUS_BADGES: Record<OrderStatus, string> = {
   shipped: "bg-indigo-100 text-indigo-800",
   delivered: "bg-emerald-100 text-emerald-800",
   cancelled: "bg-rose-100 text-rose-700",
+  returned: "bg-orange-100 text-orange-800",
 };
 
 export function isOrderStatus(value: string): value is OrderStatus {
@@ -63,6 +67,15 @@ export function isOrderStatus(value: string): value is OrderStatus {
 
 export function isCancelled(status: string): boolean {
   return status === "cancelled";
+}
+
+export function isReturned(status: string): boolean {
+  return status === "returned";
+}
+
+/** Terminal branches off the happy path: cancelled before delivery, returned after shipping. */
+export function isTerminalBranch(status: string): boolean {
+  return status === "cancelled" || status === "returned";
 }
 
 /**
@@ -78,7 +91,7 @@ export function trackingStepIndex(status: string): number {
  * stepper is never rendered as partially advanced for a dead order.
  */
 export function completedStepCount(status: string): number {
-  if (isCancelled(status)) return 0;
+  if (isTerminalBranch(status)) return 0;
   const index = trackingStepIndex(status);
   return index < 0 ? 0 : index + 1;
 }

@@ -121,6 +121,8 @@ export type Dictionary = {
     successBody: string;
     cancelledTitle: string;
     cancelledBody: string;
+    returnedTitle: string;
+    returnedBody: string;
     orderNumber: string;
     paymentNote: string;
     continue: string;
@@ -134,11 +136,13 @@ export type Dictionary = {
         delivered: string;
       };
       cancelledLabel: string;
+      returnedLabel: string;
       pending: string;
       confirmed: string;
       shipped: string;
       delivered: string;
       cancelled: string;
+      returned: string;
     };
   };
   footer: {

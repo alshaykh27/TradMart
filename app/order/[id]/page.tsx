@@ -120,6 +120,8 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
 
   const shortId = order.id.slice(0, 8);
   const cancelled = order.status === "cancelled";
+  const returned = order.status === "returned";
+  const terminal = cancelled || returned;
 
   return (
     <>
@@ -129,10 +131,10 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
         <section className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
           <div
             className={`mx-auto flex size-16 items-center justify-center rounded-full ${
-              cancelled ? "bg-rose-100 text-rose-600" : "bg-success/10 text-success"
+              terminal ? "bg-rose-100 text-rose-600" : "bg-success/10 text-success"
             }`}
           >
-            {cancelled ? (
+            {terminal ? (
               <svg
                 width="30"
                 height="30"
@@ -164,10 +166,10 @@ export default async function OrderPage({ params }: PageProps<"/order/[id]">) {
 
           <div className="mt-5 text-center">
             <h1 className="text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
-              {cancelled ? dict.order.cancelledTitle : dict.order.successTitle}
+              {cancelled ? dict.order.cancelledTitle : returned ? dict.order.returnedTitle : dict.order.successTitle}
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500 sm:text-base">
-              {cancelled ? dict.order.cancelledBody : dict.order.successBody}
+              {cancelled ? dict.order.cancelledBody : returned ? dict.order.returnedBody : dict.order.successBody}
             </p>
           </div>
 
