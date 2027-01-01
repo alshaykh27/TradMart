@@ -26,7 +26,7 @@ export const en: Dictionary = {
     trust: {
       cod: "Cash on delivery",
       fast: "Fast shipping everywhere",
-      returns: "Easy exchange & returns",
+      returns: "Cash on delivery",
       whatsapp: "WhatsApp support all day",
     },
     categories: {
@@ -83,7 +83,7 @@ export const en: Dictionary = {
       title: "Delivery info",
       cash: "Cash on delivery",
       shipping: "Order confirmation within 24–48 hours, delivery within 2–5 business days",
-      returns: "Exchange & returns within 14 days",
+      returns: "Cash on delivery",
     },
   },
   cart: {

@@ -6,6 +6,7 @@ import {
   chairOfferCommission,
   isChairOfferOrder,
   isValidChairOfferQty,
+  parseChairOfferParam,
 } from "../lib/orders/chair-offer.ts";
 import { buildSafkaOrderPayload } from "../lib/safka/order-payload.ts";
 
@@ -75,5 +76,19 @@ describe("Safka payload with commission override", () => {
     assert.equal(payload.total, 999);
     assert.equal(payload.commission, 464);
     assert.deepEqual(payload.items, [{ product: "safka-chair", property: "prop", qty: "2" }]);
+  });
+});
+
+describe("parseChairOfferParam", () => {
+  it("preselects offer 2 and 3 from ad links", () => {
+    assert.equal(parseChairOfferParam("2"), 2);
+    assert.equal(parseChairOfferParam("3"), 3);
+    assert.equal(parseChairOfferParam(["2"]), 2);
+  });
+  it("defaults to 1 for missing or invalid values", () => {
+    assert.equal(parseChairOfferParam(undefined), 1);
+    assert.equal(parseChairOfferParam("1"), 1);
+    assert.equal(parseChairOfferParam("99"), 1);
+    assert.equal(parseChairOfferParam("abc"), 1);
   });
 });
