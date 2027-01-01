@@ -37,7 +37,7 @@ describe("order status vocabulary", () => {
 
   it("isOrderStatus rejects values outside the vocabulary", () => {
     assert.ok(isOrderStatus("shipped"));
-    assert.ok(!isOrderStatus("returned"));
+    assert.ok(isOrderStatus("returned"));
     assert.ok(!isOrderStatus(""));
   });
 
@@ -71,6 +71,11 @@ describe("completedStepCount", () => {
 
   it("reports 0 for a cancelled order — never a partially filled track", () => {
     assert.equal(completedStepCount("cancelled"), 0);
+  });
+
+  it("reports 0 for a returned order and tracking index -1", () => {
+    assert.equal(completedStepCount("returned"), 0);
+    assert.equal(trackingStepIndex("returned"), -1);
   });
 
   it("reports 0 for an unknown status so the caller can fall back", () => {

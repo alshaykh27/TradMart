@@ -40,7 +40,7 @@ export default function OrderProgress({
 
   // A cancelled order branches off the path, so it is never drawn as a
   // partially filled track.
-  if (status === "cancelled") {
+  if (status === "cancelled" || status === "returned") {
     return (
       <div className="rounded-card border border-rose-200 bg-rose-50/60 p-5">
         <div className="flex items-center gap-3">
@@ -61,8 +61,8 @@ export default function OrderProgress({
             </svg>
           </span>
           <div className="min-w-0">
-            <p className="font-extrabold text-rose-800">{tracking.cancelledLabel}</p>
-            <p className="mt-0.5 text-sm text-rose-700">{tracking.cancelled}</p>
+            <p className="font-extrabold text-rose-800">{status === "returned" ? tracking.returnedLabel : tracking.cancelledLabel}</p>
+            <p className="mt-0.5 text-sm text-rose-700">{status === "returned" ? tracking.returned : tracking.cancelled}</p>
           </div>
         </div>
       </div>

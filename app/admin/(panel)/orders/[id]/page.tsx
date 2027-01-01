@@ -32,7 +32,7 @@ export default async function AdminOrderDetailPage({
   const { data: order, error } = await admin
     .from("orders")
     .select(
-      "id, customer_name, phone, country, city, governorate, shipping_governorate, address, subtotal, shipping_fee, total, status, safka_order_id, safka_send_status, safka_send_error, created_at, updated_at, attribution",
+      "id, customer_name, phone, country, city, governorate, shipping_governorate, address, subtotal, shipping_fee, total, status, safka_order_id, safka_send_status, safka_send_error, safka_status, safka_status_updated_at, safka_commission, created_at, updated_at, attribution",
     )
     .eq("id", id)
     .maybeSingle();
@@ -146,6 +146,23 @@ export default async function AdminOrderDetailPage({
               <dt>أُنشئ</dt>
               <dd>{formatDateTime(order.created_at)}</dd>
             </div>
+            {order.safka_status ? (
+              <div className="flex justify-between text-xs text-navy-soft">
+                <dt>حالة صفقة</dt>
+                <dd dir="ltr" className="font-mono">
+                  {order.safka_status}
+                  {order.safka_status_updated_at
+                    ? ` · ${formatDateTime(order.safka_status_updated_at)}`
+                    : ""}
+                </dd>
+              </div>
+            ) : null}
+            {order.safka_commission !== null ? (
+              <div className="flex justify-between text-xs text-navy-soft">
+                <dt>عمولة صفقة</dt>
+                <dd>{money(order.safka_commission)} ج.م</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between text-xs text-navy-soft">
               <dt>آخر تحديث</dt>
               <dd>{formatDateTime(order.updated_at)}</dd>
