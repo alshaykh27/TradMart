@@ -14,6 +14,7 @@ import { withFoldFallback } from "@/lib/products/fold-columns";
 import type { Dictionary } from "@/i18n";
 import { safeCustomerError } from "@/lib/orders/customer-message";
 import { readStoredAttribution } from "@/lib/orders/attribution";
+import { CHAIR_PRODUCT_ID } from "@/lib/orders/chair-offer";
 
 type GovernorateOption = {
   governorate_id: string;
@@ -587,7 +588,12 @@ export default function CartView({ dict }: { dict: Dictionary }) {
         </ul>
 
         <div className="mt-6 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-soft">
-          <div className="flex items-center justify-between gap-4">
+                      {items.some((i) => i.productId === CHAIR_PRODUCT_ID && i.qty >= 2) ? (
+              <Link href="/lp/chair?offer=2" className="mb-3 block rounded-2xl border-2 border-emerald-100 bg-emerald-50 px-4 py-3 text-center text-sm font-extrabold text-emerald-800">
+                عرض كرسي الصلاة: قطعتان بـ999 جنيه شامل الشحن من صفحة العرض — اضغط هنا
+              </Link>
+            ) : null}
+<div className="flex items-center justify-between gap-4">
             <span className="text-sm font-bold text-slate-700">{dict.cart.subtotal}</span>
             <span className="text-sm font-extrabold text-navy">
               {formattedSubtotal}

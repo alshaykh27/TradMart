@@ -9,6 +9,7 @@ import {
   chairOfferSavings,
   chairOfferTotal,
 } from "@/lib/orders/chair-offer";
+import { CHAIR_OFFER_EVENT } from "@/components/lp/ChairOfferCards";
 import { safeCustomerError } from "@/lib/orders/customer-message";
 import { readStoredAttribution } from "@/lib/orders/attribution";
 import {
@@ -49,9 +50,11 @@ function fmt(value: number): string {
 export default function ChairOrderForm({
   productId,
   price,
+  initialQty = 1,
 }: {
   productId: string;
   price: number;
+  initialQty?: number;
 }) {
   const [governorates, setGovernorates] = useState<GovernorateOption[]>([]);
   const [govState, setGovState] = useState<"loading" | "ready" | "error">("loading");
@@ -60,7 +63,14 @@ export default function ChairOrderForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
-  const [qty, setQty] = useState(1);
+  const [qty, setQtyState] = useState(initialQty);
+  const setQty = (q: number | ((v: number) => number)) => {
+    setQtyState((prev) => {
+      const next = typeof q === "function" ? (q as (v: number) => number)(prev) : q;
+      window.dispatchEvent(new CustomEvent(CHAIR_OFFER_EVENT, { detail: next }));
+      return next;
+    });
+  };
   const offerTotal = qty === 1 ? price : chairOfferTotal(qty);
   const savings = chairOfferSavings(qty);
   const checkoutTracked = useRef(false);
@@ -87,6 +97,12 @@ export default function ChairOrderForm({
   useEffect(() => {
     loadGovernorates();
   }, [loadGovernorates]);
+
+  useEffect(() => {
+    const onSelect = (e: Event) => setQtyState((e as CustomEvent<number>).detail);
+    window.addEventListener(CHAIR_OFFER_EVENT, onSelect);
+    return () => window.removeEventListener(CHAIR_OFFER_EVENT, onSelect);
+  }, []);
 
   function update(field: keyof typeof form, value: string) {
     if (!checkoutTracked.current) {
@@ -220,7 +236,7 @@ export default function ChairOrderForm({
               >
                 {q === 2 ? (
                   <span className="mb-1 inline-block rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">
-                    الأكثر طلبًا
+                    الأوفر
                   </span>
                 ) : null}
                 <span className="block text-sm font-extrabold text-navy">{label}</span>
@@ -314,25 +330,6 @@ export default function ChairOrderForm({
         )}
       </div>
       <div>
-        <label className={labelCls} htmlFor="lp-altPhone">رقم بديل (اختياري)</label>
-        <input
-          id="lp-altPhone"
-          className={inputCls("altPhone")}
-          placeholder="01xxxxxxxxx"
-          value={form.altPhone}
-          onChange={(e) => update("altPhone", e.target.value)}
-          inputMode="tel"
-          autoComplete="tel"
-          dir="ltr"
-          style={{ textAlign: "right" }}
-          aria-invalid={Boolean(fieldErrors.altPhone)}
-          aria-describedby={fieldErrors.altPhone ? "lp-altPhone-error" : undefined}
-        />
-        {fieldError("altPhone") ?? (
-          <p className="mt-1 text-xs text-slate-500">لو رقمك الأساسي مش متاح دايمًا، اكتب رقم تاني نقدر نوصلك عليه للتأكيد.</p>
-        )}
-      </div>
-      <div>
         <label className={labelCls} htmlFor="lp-governorate">المحافظة</label>
         <select
           id="lp-governorate"
@@ -376,7 +373,7 @@ export default function ChairOrderForm({
         {fieldError("area")}
       </div>
       <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-        <p className="text-sm font-extrabold text-navy">عنوانك بالتفصيل — خطوات بسيطة عشان التوصيل يوصل بسرعة</p>
+        <p className="text-sm font-extrabold text-navy">العنوان الأساسي بس يكفي — المحافظة والمركز والشارع</p>
         <p className="mt-1 text-xs leading-5 text-slate-600">
           مثال لعنوان مكتمل: مدينة نصر — شارع مصطفى النحاس — عمارة 12 — بجوار مسجد النور.
         </p>
@@ -395,6 +392,9 @@ export default function ChairOrderForm({
             />
             {fieldError("street")}
           </div>
+          <details className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+            <summary className="cursor-pointer text-sm font-extrabold text-navy">إضافة تفاصيل اختيارية (عمارة / دور / علامة / رقم بديل)</summary>
+            <div className="mt-3 space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className={labelCls} htmlFor="lp-building">رقم العمارة أو المنزل (اختياري)</label>
@@ -428,6 +428,27 @@ export default function ChairOrderForm({
             />
             <p className="mt-1 text-xs text-slate-500">لو كتبتها، مندوب الشحن هيوصل لعنوانك أسرع.</p>
           </div>
+      <div>
+        <label className={labelCls} htmlFor="lp-altPhone">رقم بديل (اختياري)</label>
+        <input
+          id="lp-altPhone"
+          className={inputCls("altPhone")}
+          placeholder="01xxxxxxxxx"
+          value={form.altPhone}
+          onChange={(e) => update("altPhone", e.target.value)}
+          inputMode="tel"
+          autoComplete="tel"
+          dir="ltr"
+          style={{ textAlign: "right" }}
+          aria-invalid={Boolean(fieldErrors.altPhone)}
+          aria-describedby={fieldErrors.altPhone ? "lp-altPhone-error" : undefined}
+        />
+        {fieldError("altPhone") ?? (
+          <p className="mt-1 text-xs text-slate-500">لو رقمك الأساسي مش متاح دايمًا، اكتب رقم تاني نقدر نوصلك عليه للتأكيد.</p>
+        )}
+      </div>
+            </div>
+          </details>
         </div>
         {(() => {
           const missing = missingChairAddressParts(form);
@@ -460,7 +481,7 @@ export default function ChairOrderForm({
           : `تأكيد الطلب — ${fmt(offerTotal)} جنيه عند الاستلام`}
       </button>
       <p className="text-center text-sm font-bold text-slate-600">
-        معاينة قبل الدفع — تدفع بس لما تستلم وتشوف المنتج.
+        الدفع عند الاستلام — مفيش أي دفع مقدمًا.
       </p>
     </form>
   );

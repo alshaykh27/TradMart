@@ -82,3 +82,10 @@ export function isChairOfferOrder(total: number, qty: number): boolean {
     return round2(total) === legacyTotal;
   });
 }
+
+/** Parse ?offer=1|2|3 from an ad link; anything else defaults to 1. */
+export function parseChairOfferParam(value: string | string[] | undefined): number {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const qty = Number(raw);
+  return qty === 2 || qty === 3 ? qty : 1;
+}
