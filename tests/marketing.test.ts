@@ -551,18 +551,18 @@ describe("the pixel script ships in the HTML, not just the RSC payload", () => {
     assert.equal(head !== -1 && head < pixel && pixel < body, true);
   });
 
-  it("serves the chair video poster optimized, not full-size", async () => {
+  it("serves chair hero and poster direct, not via the optimizer", async () => {
     const page = await read("app/lp/chair/page.tsx");
-    assert.match(page, /\/_next\/image\?url=\$\{encodeURIComponent\(images\[0\]\)\}&w=640&q=70/);
-    assert.equal(/poster=\{images\[0\]\}/.test(page), false);
+    // The optimizer returned 400 INVALID_IMAGE_OPTIMIZE_REQUEST for q=70,
+    // blanking the hero in Messenger/Facebook webviews. The supplier
+    // image itself is 941px/~56KB, so serve it direct and eager.
+    assert.equal(/_next\/image/.test(page), false);
+    assert.match(page, /src=\{images\[0\]\}/);
+    assert.match(page, /poster=\{images\[0\] \|\| undefined\}/);
   });
 
-  it("caps the chair hero image at 1080w and numbers steps once", async () => {
+  it("numbers chair order steps once", async () => {
     const page = await read("app/lp/chair/page.tsx");
-    // next/image fill generated a srcset up to 3840w for the hero and
-    // mobile browsers preloaded it; display width is at most 576px.
-    assert.match(page, /w=1080&q=70/);
-    assert.equal(/w=3840/.test(page), false);
     // Steps carry manual numbers, so the <ol> must not add its own.
     assert.match(page, /<ol className="list-none /);
   });
