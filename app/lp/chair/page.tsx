@@ -144,7 +144,15 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
         <video
           className="mx-auto aspect-[9/16] max-h-[520px] w-full max-w-[300px] rounded-2xl bg-black object-cover"
           src="/lp/chair/video"
-          poster={images[0]}
+          // Poster through the Next image optimizer at display size (the
+          // video renders at most 300px wide): images[0] is the full-size
+          // supplier photo, and loading it again at full size just for a
+          // poster wasted mobile data before the visitor ever pressed play.
+          poster={
+            images[0]
+              ? `/_next/image?url=${encodeURIComponent(images[0])}&w=640&q=70`
+              : undefined
+          }
           controls
           muted
           playsInline

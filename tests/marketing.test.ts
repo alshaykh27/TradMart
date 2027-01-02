@@ -537,6 +537,25 @@ describe("the pixel script ships in the HTML, not just the RSC payload", () => {
     // comment and tell us nothing about the rendered output.
     assert.equal(/strategy="(afterInteractive|lazyOnload)"/.test(component), false);
   });
+
+  it("renders PixelScripts once, in <head>, before <body>", async () => {
+    const layout = await read("app/layout.tsx");
+    // At the end of <body> the snippet waited for the whole page to download
+    // and parse — on /lp/chair that is ~143k chars of base64 use-images —
+    // which lost iPhone landing views. It must stay in <head>, exactly once,
+    // so init + first PageView queue immediately and never double-fire.
+    assert.equal((layout.match(/<PixelScripts \/>/g) ?? []).length, 1);
+    const head = layout.indexOf("\n      <head>");
+    const pixel = layout.indexOf("<PixelScripts />");
+    const body = layout.indexOf("\n      <body");
+    assert.equal(head !== -1 && head < pixel && pixel < body, true);
+  });
+
+  it("serves the chair video poster optimized, not full-size", async () => {
+    const page = await read("app/lp/chair/page.tsx");
+    assert.match(page, /\/_next\/image\?url=\$\{encodeURIComponent\(images\[0\]\)\}&w=640&q=70/);
+    assert.equal(/poster=\{images\[0\]\}/.test(page), false);
+  });
 });
 
 describe("the token fields resist browser autofill", () => {
