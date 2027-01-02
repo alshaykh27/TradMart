@@ -84,15 +84,14 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
 
       {images[0] ? (
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl bg-white sm:aspect-square">
-          {/* Hero capped at 1080w via the optimizer: next/image fill
-              generated a srcset up to 3840w and mobile browsers preloaded
-              that full-size supplier photo, slowing first paint on ad
-              clicks. Display width is at most 576px, so 1080 covers 2x. */}
+          {/* Direct supplier image (941px, ~56KB): the Next optimizer
+              returned 400 INVALID_IMAGE_OPTIMIZE_REQUEST for q=70, so the
+              hero was blank in Messenger/Facebook webviews. Plain eager
+              img is the reliable path for ad traffic. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/_next/image?url=${encodeURIComponent(images[0])}&w=1080&q=70`}
-            srcSet={`/_next/image?url=${encodeURIComponent(images[0])}&w=640&q=70 640w, /_next/image?url=${encodeURIComponent(images[0])}&w=1080&q=70 1080w`}
-            sizes="(max-width: 640px) 100vw, 576px"
+            src={images[0]}
+            loading="eager"
             alt={product.name}
             fetchPriority="high"
             className="absolute inset-0 h-full w-full object-cover"
@@ -156,15 +155,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
         <video
           className="mx-auto aspect-[9/16] max-h-[520px] w-full max-w-[300px] rounded-2xl bg-black object-cover"
           src="/lp/chair/video"
-          // Poster through the Next image optimizer at display size (the
-          // video renders at most 300px wide): images[0] is the full-size
-          // supplier photo, and loading it again at full size just for a
-          // poster wasted mobile data before the visitor ever pressed play.
-          poster={
-            images[0]
-              ? `/_next/image?url=${encodeURIComponent(images[0])}&w=640&q=70`
-              : undefined
-          }
+          poster={images[0] || undefined}
           controls
           muted
           playsInline
