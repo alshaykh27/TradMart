@@ -34,19 +34,28 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       dir={direction[defaultLocale]}
       className={`${cairo.variable} h-full antialiased`}
     >
+      <head>
+        {/*
+          Meta / TikTok browser pixels, FIRST in <head> — deliberately.
+          The snippet used to sit at the end of <body>, so the browser had to
+          download and parse the whole page (on /lp/chair that includes ~143k
+          chars of base64 use-images) before fbq('init')/PageView even ran;
+          on iPhone Safari that delay lost landing-page views. In <head> the
+          init + first PageView queue immediately while the body still
+          streams. Server Component, so only the two Pixel IDs are
+          interpolated — the access tokens stay on the server. Renders
+          nothing at all when neither platform is configured, and the
+          snippet's own guard (if(f.fbq)return) plus TrackingProvider
+          skipping its first render keep PageView firing exactly once.
+        */}
+        <PixelScripts />
+      </head>
       <body
         className="flex min-h-full flex-col bg-cream text-navy"
         suppressHydrationWarning
       >
         <AttributionCapture />
         <Providers>{children}</Providers>
-
-        {/*
-          Meta / TikTok browser pixels. Server Component, so only the two Pixel
-          IDs are interpolated — the access tokens stay on the server. Renders
-          nothing at all when neither platform is configured.
-        */}
-        <PixelScripts />
       </body>
     </html>
   );
