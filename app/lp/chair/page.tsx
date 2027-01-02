@@ -100,7 +100,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
         <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">شحن مجاني</span>
         <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">معاينة قبل الدفع</span>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">الدفع عند الاستلام</span>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">استرجاع واستبدال</span>
+        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">استرجاع/استبدال خلال 14 يوم</span>
       </div>
       <p className="mt-1 text-sm font-bold text-slate-500">قطعة {fmt(chairOfferTotal(1))} · قطعتان {fmt(chairOfferTotal(2))} · 3 قطع {fmt(chairOfferTotal(3))} — شامل الشحن</p>
 
@@ -190,7 +190,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
           <p><strong className="text-navy">الشحن بكام؟</strong> الشحن مجاني، والسعر اللي شايفه هو اللي هتدفعه.</p>
           <p><strong className="text-navy">أدفع إمتى؟</strong> عند الاستلام بس، ومفيش أي دفع مقدمًا.</p>
           <p><strong className="text-navy">أقدر أعاين قبل الدفع؟</strong> أيوه، فيه معاينة قبل الدفع عند الاستلام.</p>
-          <p><strong className="text-navy">ينفع أسترجع أو أستبدل؟</strong> أيوه، فيه استرجاع واستبدال.</p>
+          <p><strong className="text-navy">ينفع أسترجع أو أستبدل؟</strong> أيوه، استرجاع/استبدال خلال 14 يوم.</p>
           <p><strong className="text-navy">ينفع هدية لوالدي أو والدتي؟</strong> أيوه، عملي وخفيف وسهل يتنقل في البيت أو المسجد.</p>
           <p><strong className="text-navy">أقدر أطلب أكتر من كرسي؟</strong> أيوه، اختار العرض في الفورم وبياناتك بتتدخل مرة واحدة.</p>
           <p><strong className="text-navy">هتتابعوا معايا إزاي؟</strong> هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب. مفيش أي دفع مقدمًا.</p>
