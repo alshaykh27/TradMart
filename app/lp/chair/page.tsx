@@ -84,7 +84,19 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
 
       {images[0] ? (
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl bg-white sm:aspect-square">
-          <Image src={images[0]} alt={product.name} fill priority sizes="(max-width: 640px) 100vw, 576px" className="object-cover" />
+          {/* Hero capped at 1080w via the optimizer: next/image fill
+              generated a srcset up to 3840w and mobile browsers preloaded
+              that full-size supplier photo, slowing first paint on ad
+              clicks. Display width is at most 576px, so 1080 covers 2x. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/_next/image?url=${encodeURIComponent(images[0])}&w=1080&q=70`}
+            srcSet={`/_next/image?url=${encodeURIComponent(images[0])}&w=640&q=70 640w, /_next/image?url=${encodeURIComponent(images[0])}&w=1080&q=70 1080w`}
+            sizes="(max-width: 640px) 100vw, 576px"
+            alt={product.name}
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
         </div>
       ) : null}
 
@@ -189,7 +201,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
 
       <section className="mt-8 rounded-3xl bg-white p-5">
         <h2 className="mb-3 text-xl font-extrabold text-navy">الطلب بيتم إزاي؟</h2>
-        <ol className="space-y-2 text-sm font-bold leading-6 text-slate-600">
+        <ol className="list-none space-y-2 text-sm font-bold leading-6 text-slate-600">
           <li>1. املأ بياناتك تحت واختار العرض.</li>
           <li>2. هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب.</li>
           <li>3. التوصيل خلال 2–5 أيام عمل بعد التأكيد، تعاين قبل الدفع وتدفع عند الاستلام.</li>
