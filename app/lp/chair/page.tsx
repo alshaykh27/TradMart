@@ -26,7 +26,7 @@ const FEATURES = [
   "مقعد مبطن بسمك 3 سم",
   "قاعدة معدنية ثابتة بأنابيب منحنية",
   "يتحمل حتى 150 كجم",
-  "خفيف وسهل تنقله لأي مكان",
+  "خفيف حوالي 800 جرام ويتشال بإيد واحدة",
 ];
 
 /** Latin digits, matching the price as written in the ad. */
@@ -90,7 +90,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
 
       <h1 className="mt-4 text-2xl font-extrabold leading-9 text-navy">كرسي صلاة ثابت — تقعد وتسجد عليه كل يوم</h1>
       <p className="mt-2 text-base leading-7 text-slate-600">
-        كرسي صلاة بمقعد مبطن وقاعدة معدنية ثابتة، عملي وخفيف وسهل تنقله لأي مكان في البيت أو المسجد.
+        كرسي صلاة بمقعد مبطن وقاعدة معدنية ثابتة، خفيف حوالي 800 جرام ويتشال بإيد واحدة لأي مكان في البيت أو المسجد.
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -98,7 +98,9 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
           {formattedPrice} <span className="text-sm font-medium text-slate-500">جنيه شامل الشحن{initialQty > 1 ? ` · ${initialQty} كراسي` : ""}</span>
         </p>
         <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">شحن مجاني</span>
+        <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">معاينة قبل الدفع</span>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">الدفع عند الاستلام</span>
+        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">استرجاع/استبدال خلال 14 يوم</span>
       </div>
       <p className="mt-1 text-sm font-bold text-slate-500">قطعة {fmt(chairOfferTotal(1))} · قطعتان {fmt(chairOfferTotal(2))} · 3 قطع {fmt(chairOfferTotal(3))} — شامل الشحن</p>
 
@@ -111,7 +113,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
       </a>
 
       <p className="mt-3 text-sm font-bold leading-6 text-slate-600">
-        الدفع عند الاستلام{folded > 0 ? " والشحن مجاني" : ""}، ومفيش أي دفع مقدمًا.
+        معاينة قبل الدفع، والدفع عند الاستلام{folded > 0 ? " والشحن مجاني" : ""}، ومفيش أي دفع مقدمًا.
         بنأكد معاك خلال 24–48 ساعة، والتوصيل بعدها خلال 2–5 أيام عمل.
       </p>
 
@@ -178,7 +180,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
         <ol className="space-y-2 text-sm font-bold leading-6 text-slate-600">
           <li>1. املأ بياناتك تحت واختار العرض.</li>
           <li>2. هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب.</li>
-          <li>3. التوصيل خلال 2–5 أيام عمل بعد التأكيد، والدفع عند الاستلام.</li>
+          <li>3. التوصيل خلال 2–5 أيام عمل بعد التأكيد، تعاين قبل الدفع وتدفع عند الاستلام.</li>
         </ol>
       </section>
 
@@ -187,12 +189,14 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
         <div className="space-y-3 text-sm leading-6 text-slate-600">
           <p><strong className="text-navy">الشحن بكام؟</strong> الشحن مجاني، والسعر اللي شايفه هو اللي هتدفعه.</p>
           <p><strong className="text-navy">أدفع إمتى؟</strong> عند الاستلام بس، ومفيش أي دفع مقدمًا.</p>
+          <p><strong className="text-navy">أقدر أعاين قبل الدفع؟</strong> أيوه، فيه معاينة قبل الدفع عند الاستلام.</p>
+          <p><strong className="text-navy">ينفع أسترجع أو أستبدل؟</strong> أيوه، استرجاع/استبدال خلال 14 يوم.</p>
           <p><strong className="text-navy">ينفع هدية لوالدي أو والدتي؟</strong> أيوه، عملي وخفيف وسهل يتنقل في البيت أو المسجد.</p>
           <p><strong className="text-navy">أقدر أطلب أكتر من كرسي؟</strong> أيوه، اختار العرض في الفورم وبياناتك بتتدخل مرة واحدة.</p>
           <p><strong className="text-navy">هتتابعوا معايا إزاي؟</strong> هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب. مفيش أي دفع مقدمًا.</p>
           <p><strong className="text-navy">ينفع يتوصل لوالدي مباشرة؟</strong> أيوه، اكتب عنوانه ورقمه في الفورم والدفع عند الاستلام.</p>
           <p><strong className="text-navy">لازم أكتب كل تفاصيل العنوان؟</strong> لا، الأساسي بس: المحافظة والمركز أو المدينة والشارع أو وصف واضح للمكان. رقم العمارة وأقرب علامة والدور أو الشقة والرقم البديل اختياري.</p>
-          <p><strong className="text-navy">إيه اللي بيحصل عند الاستلام؟</strong> بيوصلك الطلب وتدفع قيمته عند الاستلام.</p>
+          <p><strong className="text-navy">إيه اللي بيحصل عند الاستلام؟</strong> بيوصلك الطلب، تعاينه قبل الدفع، وتدفع قيمته عند الاستلام.</p>
         </div>
       </section>
 
