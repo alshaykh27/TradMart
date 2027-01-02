@@ -30,7 +30,7 @@ export default function ChairOfferCards({ initialQty }: { initialQty: number }) 
       {[
         { q: 1, label: "قطعة" },
         { q: 2, label: "قطعتان · الأوفر" },
-        { q: 3, label: "3 قطع" },
+        { q: 3, label: "3 للجامع · صدقة جارية" },
       ].map(({ q, label }) => (
         <button
           key={q}
