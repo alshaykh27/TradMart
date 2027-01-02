@@ -556,6 +556,16 @@ describe("the pixel script ships in the HTML, not just the RSC payload", () => {
     assert.match(page, /\/_next\/image\?url=\$\{encodeURIComponent\(images\[0\]\)\}&w=640&q=70/);
     assert.equal(/poster=\{images\[0\]\}/.test(page), false);
   });
+
+  it("caps the chair hero image at 1080w and numbers steps once", async () => {
+    const page = await read("app/lp/chair/page.tsx");
+    // next/image fill generated a srcset up to 3840w for the hero and
+    // mobile browsers preloaded it; display width is at most 576px.
+    assert.match(page, /w=1080&q=70/);
+    assert.equal(/w=3840/.test(page), false);
+    // Steps carry manual numbers, so the <ol> must not add its own.
+    assert.match(page, /<ol className="list-none /);
+  });
 });
 
 describe("the token fields resist browser autofill", () => {
