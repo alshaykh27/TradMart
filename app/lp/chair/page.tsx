@@ -109,7 +109,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
         className="mt-3 block rounded-2xl border-2 border-emerald-100 bg-emerald-50 px-4 py-3 text-center text-sm font-extrabold leading-6 text-emerald-800"
       >
         عرض الكمية: كرسيين بـ{fmt(chairOfferTotal(2))} جنيه (وفّر {fmt(chairOfferSavings(2))}) ·
-        3 كراسي بـ{fmt(chairOfferTotal(3))} جنيه (وفّر {fmt(chairOfferSavings(3))}) — الشحن مجاني
+        3 كراسي للجامع بـ{fmt(chairOfferTotal(3))} جنيه (وفّر {fmt(chairOfferSavings(3))}) — صدقة جارية والشحن مجاني
       </a>
 
       <p className="mt-3 text-sm font-bold leading-6 text-slate-600">
@@ -155,6 +155,10 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
       <section className="mt-6 rounded-3xl bg-white p-5">
         <h2 className="mb-3 text-xl font-extrabold text-navy">اختار العرض</h2>
         <ChairOfferCards initialQty={initialQty} />
+        <div className="mt-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-4 py-3 text-center">
+          <p className="text-base font-extrabold text-emerald-900">3 كراسي للجامع — صدقة جارية</p>
+          <p className="mt-1 text-sm font-bold leading-6 text-emerald-800">حطهم في جامع أو مصلى، وكل مصلي كبير في السن يقعد ويسجد عليهم براحته. 3 كراسي بـ{fmt(chairOfferTotal(3))} جنيه شامل الشحن، مع معاينة قبل الدفع واسترجاع/استبدال خلال 14 يوم.</p>
+        </div>
         <p className="mt-3 text-center text-xs font-bold leading-5 text-slate-500">بياناتك بتتدخل مرة واحدة مهما كان العرض، والشحن مجاني.</p>
       </section>
 
@@ -192,6 +196,7 @@ export default async function ChairLandingPage({ searchParams }: { searchParams:
           <p><strong className="text-navy">أقدر أعاين قبل الدفع؟</strong> أيوه، فيه معاينة قبل الدفع عند الاستلام.</p>
           <p><strong className="text-navy">ينفع أسترجع أو أستبدل؟</strong> أيوه، استرجاع/استبدال خلال 14 يوم.</p>
           <p><strong className="text-navy">ينفع هدية لوالدي أو والدتي؟</strong> أيوه، عملي وخفيف وسهل يتنقل في البيت أو المسجد.</p>
+          <p><strong className="text-navy">ينفع أطلب 3 للجامع كصدقة جارية؟</strong> أيوه، اختار عرض 3 كراسي بـ{fmt(chairOfferTotal(3))} جنيه شامل الشحن واكتب عنوان الجامع أو المصلى في الفورم.</p>
           <p><strong className="text-navy">أقدر أطلب أكتر من كرسي؟</strong> أيوه، اختار العرض في الفورم وبياناتك بتتدخل مرة واحدة.</p>
           <p><strong className="text-navy">هتتابعوا معايا إزاي؟</strong> هنتابع معاك خلال 24–48 ساعة عن طريق واتساب أو مكالمة تليفونية لتأكيد الطلب. مفيش أي دفع مقدمًا.</p>
           <p><strong className="text-navy">ينفع يتوصل لوالدي مباشرة؟</strong> أيوه، اكتب عنوانه ورقمه في الفورم والدفع عند الاستلام.</p>
